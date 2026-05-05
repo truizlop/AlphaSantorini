@@ -14,6 +14,12 @@ struct AlphaSantorini: AsyncParsableCommand {
     )
 
     struct Train: AsyncParsableCommand {
+        @Option(help: "Network filters (channel width).")
+        var filters: Int = 256
+
+        @Option(help: "Number of residual blocks.")
+        var residualBlocks: Int = 8
+
         @Option(help: "Number of training iterations.")
         var iterations: Int = 500
 
@@ -108,6 +114,8 @@ struct AlphaSantorini: AsyncParsableCommand {
             let noise: DirichletNoise? = noNoise ? nil : DirichletNoise(epsilon: noiseEpsilon, alpha: noiseAlpha)
             let valueStrategy: ValueTargetStrategy = valueTargetStrategy == .mcts ? .mctsRootValue : .terminalOutcome
             let config = TrainingConfig(
+                filters: filters,
+                residualBlocks: residualBlocks,
                 gamesPerIteration: gamesPerIteration,
                 MCTSSimulations: mctsSimulations,
                 noise: noise,
@@ -146,6 +154,12 @@ struct AlphaSantorini: AsyncParsableCommand {
     }
 
     struct Inspect: AsyncParsableCommand {
+        @Option(help: "Checkpoint architecture filters.")
+        var filters: Int = 256
+
+        @Option(help: "Checkpoint architecture residual blocks.")
+        var residualBlocks: Int = 8
+
         @Option(help: "Checkpoint file to load (safetensors).")
         var checkpoint: String?
 
@@ -172,7 +186,7 @@ struct AlphaSantorini: AsyncParsableCommand {
         }
 
         private func runInspect<R: RandomNumberGenerator>(rng: inout R) throws {
-            let net = SantoriniNet()
+            let net = SantoriniNet(filters: filters, residualBlocks: residualBlocks)
             if let checkpoint {
                 try net.load(from: URL(filePath: checkpoint))
             }
@@ -229,6 +243,12 @@ struct AlphaSantorini: AsyncParsableCommand {
             abstract: "Run one self-play game and print per-sample policy statistics."
         )
 
+        @Option(help: "Checkpoint architecture filters.")
+        var filters: Int = 256
+
+        @Option(help: "Checkpoint architecture residual blocks.")
+        var residualBlocks: Int = 8
+
         @Option(help: "Checkpoint file to load (safetensors).")
         var checkpoint: String?
 
@@ -251,7 +271,7 @@ struct AlphaSantorini: AsyncParsableCommand {
         var maxSamples: Int = 0
 
         func run() throws {
-            let net = SantoriniNet()
+            let net = SantoriniNet(filters: filters, residualBlocks: residualBlocks)
             if let checkpoint {
                 try net.load(from: URL(filePath: checkpoint))
             }
@@ -408,6 +428,18 @@ struct AlphaSantorini: AsyncParsableCommand {
             abstract: "Play two checkpoints against each other with MCTS and report win rates."
         )
 
+        @Option(help: "Checkpoint A architecture filters.")
+        var checkpointAFilters: Int = 256
+
+        @Option(help: "Checkpoint A architecture residual blocks.")
+        var checkpointAResidualBlocks: Int = 8
+
+        @Option(help: "Checkpoint B architecture filters.")
+        var checkpointBFilters: Int = 256
+
+        @Option(help: "Checkpoint B architecture residual blocks.")
+        var checkpointBResidualBlocks: Int = 8
+
         @Option(help: "Checkpoint A (safetensors).")
         var checkpointA: String
 
@@ -424,8 +456,14 @@ struct AlphaSantorini: AsyncParsableCommand {
         var seed: UInt64?
 
         func run() throws {
-            let netA = SantoriniNet()
-            let netB = SantoriniNet()
+            let netA = SantoriniNet(
+                filters: checkpointAFilters,
+                residualBlocks: checkpointAResidualBlocks
+            )
+            let netB = SantoriniNet(
+                filters: checkpointBFilters,
+                residualBlocks: checkpointBResidualBlocks
+            )
             try netA.load(from: URL(filePath: checkpointA))
             try netB.load(from: URL(filePath: checkpointB))
             netA.train(false)
@@ -506,6 +544,12 @@ struct AlphaSantorini: AsyncParsableCommand {
             abstract: "Play a checkpoint against MCTS with a uniform (no-network) evaluator."
         )
 
+        @Option(help: "Checkpoint architecture filters.")
+        var filters: Int = 256
+
+        @Option(help: "Checkpoint architecture residual blocks.")
+        var residualBlocks: Int = 8
+
         @Option(help: "Checkpoint (safetensors) for the trained network.")
         var checkpoint: String
 
@@ -522,7 +566,7 @@ struct AlphaSantorini: AsyncParsableCommand {
         var policyOnly: Bool = false
 
         func run() throws {
-            let trained = SantoriniNet()
+            let trained = SantoriniNet(filters: filters, residualBlocks: residualBlocks)
             try trained.load(from: URL(filePath: checkpoint))
             trained.train(false)
 

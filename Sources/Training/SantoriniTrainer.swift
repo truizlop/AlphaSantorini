@@ -31,8 +31,14 @@ public class SantoriniTrainer {
 
     public init(config: TrainingConfig) {
         self.config = config
-        self.model = SantoriniNet()
-        self.bestModel = SantoriniNet()
+        self.model = SantoriniNet(
+            filters: config.filters,
+            residualBlocks: config.residualBlocks
+        )
+        self.bestModel = SantoriniNet(
+            filters: config.filters,
+            residualBlocks: config.residualBlocks
+        )
         bestModel.copyWeights(from: model)
         model.train(false)
         bestModel.train(false)

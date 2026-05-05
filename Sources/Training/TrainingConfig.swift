@@ -14,6 +14,10 @@ public enum ValueTargetStrategy: Sendable {
 }
 
 public struct TrainingConfig {
+    // Architecture
+    public var filters: Int
+    public var residualBlocks: Int
+
     // Self-play
     public var gamesPerIteration: Int
     public var MCTSSimulations: Int
@@ -47,6 +51,8 @@ public struct TrainingConfig {
     public var checkpointDirectory: URL
 
     public init(
+        filters: Int = 256,
+        residualBlocks: Int = 8,
         gamesPerIteration: Int = 100,
         MCTSSimulations: Int = 256,
         noise: DirichletNoise? = DirichletNoise(epsilon: 0.25, alpha: 0.3),
@@ -72,6 +78,8 @@ public struct TrainingConfig {
         checkpointInterval: Int = 10,
         checkpointDirectory: URL? = nil
     ) {
+        self.filters = filters
+        self.residualBlocks = residualBlocks
         self.gamesPerIteration = gamesPerIteration
         self.MCTSSimulations = MCTSSimulations
         self.noise = noise
