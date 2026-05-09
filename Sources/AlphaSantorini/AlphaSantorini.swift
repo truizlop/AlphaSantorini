@@ -452,6 +452,9 @@ struct AlphaSantorini: AsyncParsableCommand {
         @Option(help: "Number of games to play.")
         var games: Int = 50
 
+        @Option(help: "Declare draw if a game exceeds this many plies.")
+        var maxMoves: Int = 200
+
         @Option(help: "Optional RNG seed for deterministic arena.")
         var seed: UInt64?
 
@@ -499,6 +502,7 @@ struct AlphaSantorini: AsyncParsableCommand {
                 let winner = playSingleGame(
                     player1: aPlaysFirst ? netA : netB,
                     player2: aPlaysFirst ? netB : netA,
+                    maxMoves: maxMoves,
                     rng: &rng
                 )
                 guard let winner else {
@@ -519,10 +523,15 @@ struct AlphaSantorini: AsyncParsableCommand {
         private func playSingleGame<R: RandomNumberGenerator>(
             player1: SantoriniNet,
             player2: SantoriniNet,
+            maxMoves: Int,
             rng: inout R
         ) -> Player? {
             var state = GameState()
+            var plies = 0
             while !state.isOver {
+                if plies >= maxMoves {
+                    return nil
+                }
                 let net = state.turn == .one ? player1 : player2
                 let (action, _) = mcts(
                     rootState: state,
@@ -533,6 +542,7 @@ struct AlphaSantorini: AsyncParsableCommand {
                 )
                 guard let action else { return nil }
                 state = state.applying(move: action)
+                plies += 1
             }
             return state.winner
         }
@@ -558,6 +568,9 @@ struct AlphaSantorini: AsyncParsableCommand {
 
         @Option(help: "Number of games to play.")
         var games: Int = 50
+
+        @Option(help: "Declare draw if a game exceeds this many plies.")
+        var maxMoves: Int = 200
 
         @Option(help: "Optional RNG seed for deterministic arena.")
         var seed: UInt64?
@@ -622,6 +635,7 @@ struct AlphaSantorini: AsyncParsableCommand {
                     baseline: baseline,
                     trainedPlaysFirst: trainedPlaysFirst,
                     policyOnly: policyOnly,
+                    maxMoves: maxMoves,
                     rng: &rng
                 )
                 guard let winner else {
@@ -644,10 +658,15 @@ struct AlphaSantorini: AsyncParsableCommand {
             baseline: UniformPolicyEvaluator,
             trainedPlaysFirst: Bool,
             policyOnly: Bool,
+            maxMoves: Int,
             rng: inout R
         ) -> Player? {
             var state = Santorini.GameState()
+            var plies = 0
             while !state.isOver {
+                if plies >= maxMoves {
+                    return nil
+                }
                 let trainedTurn: Bool
                 if trainedPlaysFirst {
                     trainedTurn = (state.turn == .one)
@@ -684,6 +703,7 @@ struct AlphaSantorini: AsyncParsableCommand {
                 }
                 guard let action else { return nil }
                 state = state.applying(move: action)
+                plies += 1
             }
             return state.winner
         }
