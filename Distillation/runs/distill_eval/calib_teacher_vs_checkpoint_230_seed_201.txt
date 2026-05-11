@@ -1,0 +1,4 @@
+Building for debugging...
+[0/3] Write swift-version--58304C5D6DBC2206.txt
+Build of product 'AlphaSantorini' complete! (0.16s)
+Error: caught("[load_safetensors] Failed to open file /Users/tomasruizlopez/Development/AlphaSantorini/checkpoints/checkpoint_230.safetensors at /Users/tomasruizlopez/Development/AlphaSantorini/.build/checkouts/mlx-swift/Source/Cmlx/mlx-c/mlx/c/io.cpp:64")

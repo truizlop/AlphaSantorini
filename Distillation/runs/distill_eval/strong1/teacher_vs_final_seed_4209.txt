@@ -1,0 +1,1 @@
+Arena results: A wins=1, B wins=0, draws=0, decisive=1, A winrate=1.000

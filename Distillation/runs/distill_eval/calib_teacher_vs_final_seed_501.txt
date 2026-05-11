@@ -1,0 +1,4 @@
+Building for debugging...
+[0/3] Write swift-version--58304C5D6DBC2206.txt
+Build of product 'AlphaSantorini' complete! (0.16s)
+Arena results: A wins=1, B wins=0, draws=0, decisive=1, A winrate=1.000

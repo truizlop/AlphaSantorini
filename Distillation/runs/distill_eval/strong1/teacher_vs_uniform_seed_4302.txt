@@ -1,0 +1,1 @@
+Arena baseline results: trained wins=1, baseline wins=0, draws=0, decisive=1, trained winrate=1.000
