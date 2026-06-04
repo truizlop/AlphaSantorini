@@ -17,6 +17,7 @@ public class SantoriniTrainer {
     let config: TrainingConfig
     var model: SantoriniNet
     var bestModel: SantoriniNet
+    var teacherModel: SantoriniNet?
     var optimizer: Adam
     var replayBuffer: ReplayBuffer
     let selfPlay: SelfPlay
@@ -57,8 +58,26 @@ public class SantoriniTrainer {
         lastPromotionIteration = nil
     }
 
+    public func loadTeacherCheckpoint(
+        from url: URL,
+        filters: Int,
+        residualBlocks: Int
+    ) throws {
+        let teacher = SantoriniNet(
+            filters: filters,
+            residualBlocks: residualBlocks
+        )
+        try teacher.load(from: url)
+        teacher.train(false)
+        self.teacherModel = teacher
+    }
+
     public func train(iterations: Int) async {
-        print("Starting Santorini AlphaZero training")
+        if teacherModel != nil {
+            print("Starting Santorini teacher-guided student training")
+        } else {
+            print("Starting Santorini AlphaZero training")
+        }
         model.train(false)
         bestModel.train(false)
 
@@ -102,6 +121,7 @@ public class SantoriniTrainer {
     private func selfPlayPhase(iteration: Int) async {
         print("Beginning self-play...")
         model.train(false)
+        teacherModel?.train(false)
         let iterations = self.config.MCTSSimulations
         let selfPlay = self.selfPlay
         let noise = annealedNoise(for: iteration)
@@ -110,7 +130,7 @@ public class SantoriniTrainer {
         let shouldReportQuality = iteration % qualityInterval == 0 && config.sampleQualitySampleCount > 0
 
         let evaluator = BatchedEvaluator(
-            net: model,
+            net: teacherModel ?? model,
             maxBatchSize: config.selfPlayBatchSize,
             timeoutMicroseconds: config.batchTimeoutMicroseconds
         )
@@ -145,7 +165,7 @@ public class SantoriniTrainer {
                 }
 
                 let gameSeed = baseSeed &+ UInt64(gameIndex)
-                let net = self.model
+                let net = self.teacherModel ?? self.model
                 group.addTask {
                     await selfPlay.runBatched(
                         evaluator: evaluator,
@@ -846,6 +866,25 @@ public class SantoriniTrainer {
         print("Beginning evaluation...")
         model.train(false)
         bestModel.train(false)
+        teacherModel?.train(false)
+        if let teacherModel {
+            let result = await playMatches(
+                current: model,
+                best: teacherModel,
+                games: config.evaluationGames
+            )
+            let totalDecisive = result.winsCurrent + result.winsBest
+            let winRate = if totalDecisive > 0 {
+                Float(result.winsCurrent) / Float(totalDecisive)
+            } else {
+                Float(0.5)
+            }
+
+            print("Teacher evaluation results: studentWins=\(result.winsCurrent), teacherWins=\(result.winsBest), draws=\(result.draws), decisive=\(totalDecisive), studentWinRate=\(String(format: "%.3f", winRate))")
+            print("Evaluation ended.")
+            return
+        }
+
         let result = await playMatches(
             current: model,
             best: bestModel,

@@ -1,3 +1,5 @@
+![Training an unbeatable AI to play Santorini](banner.png)
+
 # AlphaSantorini
 
 Swift Santorini engine + MLX training + web UI.  

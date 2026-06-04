@@ -29,6 +29,15 @@ struct AlphaSantorini: AsyncParsableCommand {
         @Option(help: "Resume training from a checkpoint (safetensors).")
         var resumeCheckpoint: String?
 
+        @Option(help: "Use this fixed teacher checkpoint to generate self-play training data.")
+        var teacherCheckpoint: String?
+
+        @Option(help: "Teacher checkpoint architecture filters.")
+        var teacherFilters: Int = 256
+
+        @Option(help: "Teacher checkpoint architecture residual blocks.")
+        var teacherResidualBlocks: Int = 8
+
         @Option(help: "Games per iteration.")
         var gamesPerIteration: Int = 100
 
@@ -148,6 +157,13 @@ struct AlphaSantorini: AsyncParsableCommand {
             let trainer = SantoriniTrainer(config: config)
             if let resumeCheckpoint {
                 try trainer.loadCheckpoint(from: URL(filePath: resumeCheckpoint))
+            }
+            if let teacherCheckpoint {
+                try trainer.loadTeacherCheckpoint(
+                    from: URL(filePath: teacherCheckpoint),
+                    filters: teacherFilters,
+                    residualBlocks: teacherResidualBlocks
+                )
             }
             await trainer.train(iterations: iterations)
         }
