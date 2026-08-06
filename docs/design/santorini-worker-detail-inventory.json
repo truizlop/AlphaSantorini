@@ -1,0 +1,110 @@
+{
+  "sourceImage": "docs/design/santorini-worker-turnaround.png",
+  "zonesDir": "docs/design/worker-detail-inventory",
+  "detailInventory": {
+    "scanMethod": "grid-3x3",
+    "targetMinDetails": 6,
+    "details": [
+      {
+        "id": "a-headscarf-silhouette",
+        "kind": "silhouette-appendage",
+        "description": "Cream scarf cap wraps the crown and terminates in a rear knot with two short tails.",
+        "region": {"x": 0.0, "y": 0.0, "width": 0.3333, "height": 0.3333, "units": "normalized"},
+        "scale": "meso",
+        "affects": "silhouette-and-rear-identity",
+        "mapsTo": {"type": "component.localFeatures", "ref": "worker-a-headscarf"},
+        "evidenceRef": "worker-detail-inventory/zone-r0c0.png",
+        "confidence": 0.96
+      },
+      {
+        "id": "a-diagonal-sash",
+        "kind": "raised-ridge",
+        "description": "Double cream diagonal sash crosses the team-color tunic from shoulder to opposite waist.",
+        "region": {"x": 0.3333, "y": 0.0, "width": 0.3333, "height": 0.3333, "units": "normalized"},
+        "scale": "meso",
+        "affects": "team-color-block-and-front-read",
+        "mapsTo": {"type": "component.localFeatures", "ref": "worker-a-tunic"},
+        "evidenceRef": "worker-detail-inventory/zone-r0c1.png",
+        "confidence": 0.94
+      },
+      {
+        "id": "a-tool-pouch-trowel",
+        "kind": "attached-accessory",
+        "description": "Small brown pouch and silver masonry trowel overlap the lateral belt without extending beyond the tile footprint.",
+        "region": {"x": 0.6667, "y": 0.0, "width": 0.3333, "height": 0.3333, "units": "normalized"},
+        "scale": "micro",
+        "affects": "variant-a-identity",
+        "mapsTo": {"type": "component.localFeatures", "ref": "worker-a-belt-accessories"},
+        "evidenceRef": "worker-detail-inventory/zone-r0c2.png",
+        "confidence": 0.9
+      },
+      {
+        "id": "face-eye-brow-group",
+        "kind": "surface-feature-group",
+        "description": "Two glossy dark eyes, dark brows, shallow nose, and a small mouth sit on one continuous rounded head volume.",
+        "region": {"x": 0.0, "y": 0.3333, "width": 0.3333, "height": 0.3333, "units": "normalized"},
+        "scale": "micro",
+        "affects": "character-read",
+        "mapsTo": {"type": "component.localFeatures", "ref": "worker-head"},
+        "evidenceRef": "worker-detail-inventory/zone-r1c0.png",
+        "confidence": 0.88
+      },
+      {
+        "id": "team-palette-zones",
+        "kind": "color-zone",
+        "description": "Tunic and sash carry cobalt/cream for Player One or charcoal/sand-gold for Player Two; skin, hair, and leather remain shared.",
+        "region": {"x": 0.3333, "y": 0.3333, "width": 0.3333, "height": 0.3333, "units": "normalized"},
+        "scale": "macro",
+        "affects": "gameplay-team-readability",
+        "mapsTo": {"type": "material.localOverrides", "ref": "worker-team-cloth"},
+        "evidenceRef": "worker-detail-inventory/zone-r1c1.png",
+        "confidence": 0.99
+      },
+      {
+        "id": "sandal-strap-group",
+        "kind": "raised-ridge",
+        "description": "Each broad foot has a dark sole and two visible leather straps that remain readable in profile.",
+        "region": {"x": 0.6667, "y": 0.3333, "width": 0.3333, "height": 0.3333, "units": "normalized"},
+        "scale": "micro",
+        "affects": "grounding-and-profile",
+        "mapsTo": {"type": "component.localFeatures", "ref": "worker-sandals"},
+        "evidenceRef": "worker-detail-inventory/zone-r1c2.png",
+        "confidence": 0.9
+      },
+      {
+        "id": "b-wavy-hair-crown",
+        "kind": "repeated-volume",
+        "description": "Worker B uses one rear scalp mass plus seven overlapping tapered dark hair clumps with front and profile depth.",
+        "region": {"x": 0.0, "y": 0.6667, "width": 0.3333, "height": 0.3333, "units": "normalized"},
+        "scale": "meso",
+        "affects": "variant-b-silhouette",
+        "mapsTo": {"type": "component.localFeatures", "ref": "worker-b-hair"},
+        "evidenceRef": "worker-detail-inventory/zone-r2c0.png",
+        "confidence": 0.93
+      },
+      {
+        "id": "b-belt-scroll",
+        "kind": "attached-accessory",
+        "description": "A cream rolled plan with two circular ends is socketed to Worker B's lateral belt.",
+        "region": {"x": 0.3333, "y": 0.6667, "width": 0.3333, "height": 0.3333, "units": "normalized"},
+        "scale": "micro",
+        "affects": "variant-b-identity",
+        "mapsTo": {"type": "component.localFeatures", "ref": "worker-b-belt-accessories"},
+        "evidenceRef": "worker-detail-inventory/zone-r2c1.png",
+        "confidence": 0.92
+      },
+      {
+        "id": "rear-coverage-and-trim",
+        "kind": "linework",
+        "description": "Hair/scarf fully covers the rear crown, while belt and tunic hem trim continue around the back without floating seams.",
+        "region": {"x": 0.6667, "y": 0.6667, "width": 0.3333, "height": 0.3333, "units": "normalized"},
+        "scale": "meso",
+        "affects": "rear-orbit-continuity",
+        "mapsTo": {"type": "component.localFeatures", "ref": "worker-rear-continuity"},
+        "evidenceRef": "worker-detail-inventory/zone-r2c2.png",
+        "confidence": 0.91
+      }
+    ]
+  },
+  "authoringInstruction": "Open each zone crop under zonesDir and replace every detail stub's kind, description, scale, affects, mapsTo, and confidence with what is actually observed. Add more detail entries per zone if a single zone contains multiple distinct marks; do not leave stubs unfilled or unlinked (mapsTo must reference a real component.localFeatures or material.localOverrides entry)."
+}

@@ -5,42 +5,50 @@ import { loadModel } from "./ai/onnx";
 import { BoardScene } from "./ui/scene";
 import { GameController } from "./game/controller";
 
-const sceneContainer = document.getElementById("scene");
-if (!sceneContainer) {
-  throw new Error("Missing #scene container");
-}
-
-const statusEl = document.getElementById("status");
-const aiStatusEl = document.getElementById("ai-status");
-const loadingOverlay = document.getElementById("loading-overlay");
-const loadingStage = document.getElementById("loading-stage");
-
-let controller: GameController;
-const scene = new BoardScene(sceneContainer, (row, col) => {
-  if (controller) {
-    void controller.handleTileClick(row, col);
+async function main(): Promise<void> {
+  if (new URLSearchParams(window.location.search).has("worker-showcase")) {
+    const { mountWorkerShowcase } = await import("./ui/workerShowcase");
+    mountWorkerShowcase();
+    return;
   }
-});
-controller = new GameController(scene);
 
-function dismissLoading(): void {
-  if (loadingOverlay) {
-    loadingOverlay.classList.add("fade-out");
-    loadingOverlay.addEventListener("transitionend", () => {
-      loadingOverlay.remove();
-    }, { once: true });
+  const sceneContainer = document.getElementById("scene");
+  if (!sceneContainer) {
+    throw new Error("Missing #scene container");
   }
-}
 
-async function bootstrap(): Promise<void> {
+  const statusEl = document.getElementById("status");
+  const aiStatusEl = document.getElementById("ai-status");
+  const loadingOverlay = document.getElementById("loading-overlay");
+  const loadingStage = document.getElementById("loading-stage");
+
+  let controller: GameController;
+  const scene = new BoardScene(sceneContainer, (row, col) => {
+    if (controller) {
+      void controller.handleTileClick(row, col);
+    }
+  });
+  controller = new GameController(scene);
+
+  const dismissLoading = (): void => {
+    if (loadingOverlay) {
+      loadingOverlay.classList.add("fade-out");
+      loadingOverlay.addEventListener(
+        "transitionend",
+        () => loadingOverlay.remove(),
+        { once: true }
+      );
+    }
+  };
+
   if (loadingStage) {
     loadingStage.textContent = "Booting engine...";
   }
-  if (statusEl) {
-    statusEl.textContent = "Booting Santorini engine...";
-  }
   if (aiStatusEl) {
     aiStatusEl.textContent = "Loading AI model...";
+  }
+  if (statusEl) {
+    statusEl.textContent = "Booting Santorini engine...";
   }
 
   try {
@@ -73,4 +81,4 @@ async function bootstrap(): Promise<void> {
   await controller.newGame();
 }
 
-void bootstrap();
+void main();

@@ -1,0 +1,22 @@
+{
+  "admitted": true,
+  "reasons": [],
+  "provenance": {
+    "viewpoint": "turnaround",
+    "sourcePath": "docs/design/santorini-worker-turnaround.png",
+    "width": 1672,
+    "height": 941,
+    "foregroundCoverage": 0.2145,
+    "largestComponentFraction": 0.9501,
+    "pHash": "18340515928415575579",
+    "duplicateOfHash": null,
+    "sha256": "d3267e84f7015046afab5b1f24fb500b0ddfb07316e5f723e196e9fd93e9c457"
+  },
+  "technicalProbe": {
+    "type": "png",
+    "bytes": 1354918,
+    "aspectRatio": 1.7768331562167907,
+    "technicalSuitability": "pass",
+    "warnings": []
+  }
+}

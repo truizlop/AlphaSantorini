@@ -1,0 +1,132 @@
+{
+  "model": "santorini-worker-pair",
+  "parts": [
+    {
+      "name": "root",
+      "kind": "part",
+      "module": "shared"
+    },
+    {
+      "name": "tunic",
+      "kind": "part",
+      "module": "shared"
+    },
+    {
+      "name": "head",
+      "kind": "part",
+      "module": "shared"
+    },
+    {
+      "name": "arm-l",
+      "kind": "part",
+      "module": "shared"
+    },
+    {
+      "name": "arm-r",
+      "kind": "part",
+      "module": "shared"
+    },
+    {
+      "name": "leg-l",
+      "kind": "instanced-part",
+      "module": "shared"
+    },
+    {
+      "name": "leg-r",
+      "kind": "instanced-part",
+      "module": "shared"
+    },
+    {
+      "name": "undershirt",
+      "kind": "part",
+      "module": "shared"
+    },
+    {
+      "name": "belt",
+      "kind": "part",
+      "module": "shared"
+    },
+    {
+      "name": "sash",
+      "kind": "part",
+      "module": "shared"
+    },
+    {
+      "name": "hand-l",
+      "kind": "part",
+      "module": "shared"
+    },
+    {
+      "name": "hand-r",
+      "kind": "part",
+      "module": "shared"
+    },
+    {
+      "name": "foot-l",
+      "kind": "instanced-part",
+      "module": "shared"
+    },
+    {
+      "name": "foot-r",
+      "kind": "instanced-part",
+      "module": "shared"
+    },
+    {
+      "name": "sandal-l",
+      "kind": "instanced-part",
+      "module": "shared"
+    },
+    {
+      "name": "sandal-r",
+      "kind": "instanced-part",
+      "module": "shared"
+    },
+    {
+      "name": "eyes",
+      "kind": "instanced-part",
+      "module": "shared"
+    },
+    {
+      "name": "scarf-a",
+      "kind": "part",
+      "module": "builder"
+    },
+    {
+      "name": "pouch-a",
+      "kind": "part",
+      "module": "builder"
+    },
+    {
+      "name": "trowel-a",
+      "kind": "part",
+      "module": "builder"
+    },
+    {
+      "name": "scarf-knot-a",
+      "kind": "part",
+      "module": "builder"
+    },
+    {
+      "name": "scarf-tail-l",
+      "kind": "instanced-part",
+      "module": "builder"
+    },
+    {
+      "name": "scarf-tail-r",
+      "kind": "instanced-part",
+      "module": "builder"
+    },
+    {
+      "name": "hair-b",
+      "kind": "part",
+      "module": "architect"
+    },
+    {
+      "name": "scroll-b",
+      "kind": "part",
+      "module": "architect"
+    }
+  ],
+  "unnamedMeshes": 0,
+  "integralMeshes": 51
+}
