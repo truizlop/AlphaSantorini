@@ -1,0 +1,22 @@
+{
+  "query": "stylized low-poly humanoid game piece proportions cloth hair real-time browser",
+  "collection": "core_3d",
+  "indexStatus": "hit",
+  "matches": [
+    {
+      "recordId": "core.measurement-source-text",
+      "source": "grimoire/intake/image_analysis.md#Layer 2 — Overall form & silhouette",
+      "evidence": "Record proportions relative to a named reference dimension and separate observation from inference."
+    },
+    {
+      "recordId": "core.topology-intent",
+      "source": "grimoire/glossary/3d_vocabulary.md#Geometry And Topology",
+      "evidence": "Classify each surface as low-poly prop, organic/deformed mesh, subdivision-ready form, or alpha-card cluster before selecting geometry."
+    },
+    {
+      "recordId": "core.pbr-hand-painted-vs-pbr-texture",
+      "source": "docs/raw/img2threejs-skill-dataset.json#categories.material_pbr[12]",
+      "evidence": "Keep albedo free of baked lighting when the material must respond dynamically to scene lighting through independent PBR channels."
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+[
+  {
+    "id": "anatomy-proportion",
+    "score": 0.85,
+    "notes": "Compact 2.4-head miniature proportion is consistent across both roles and both palettes."
+  },
+  {
+    "id": "pose-silhouette",
+    "score": 0.86,
+    "notes": "Neutral stance, broad shoes, short limbs, and flared tunic remain readable in every turntable view."
+  },
+  {
+    "id": "face-landmark-placement",
+    "score": 0.86,
+    "notes": "Eyes, brows, nose, and smile remain legible at board scale without relying on texture maps."
+  },
+  {
+    "id": "worker-a-headscarf-tool",
+    "score": 0.84,
+    "notes": "Scarf cap, dark fringe, knot, paired tails, pouch, and trowel distinguish the builder."
+  },
+  {
+    "id": "worker-b-hair-scroll",
+    "score": 0.89,
+    "notes": "Seven volumetric hair clumps and the rolled plan give the architect a strong front and rear identity."
+  },
+  {
+    "id": "outfit-and-palette",
+    "score": 0.91,
+    "notes": "Archetype geometry remains independent of cobalt/cream and graphite/sand-gold player palettes."
+  },
+  {
+    "id": "game-scale-readability",
+    "score": 0.94,
+    "notes": "The four workers remain distinct at approximately 65–90 pixels beside detailed buildings."
+  },
+  {
+    "id": "attachment-integrity",
+    "score": 0.92,
+    "notes": "No detached limbs, scarf parts, hair clumps, pouch, trowel, or scroll are visible from 0, 90, 180, or 270 degrees."
+  }
+]
