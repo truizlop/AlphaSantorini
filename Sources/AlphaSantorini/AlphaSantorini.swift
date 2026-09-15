@@ -9,7 +9,7 @@ import MCTS
 struct AlphaSantorini: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "alpha-santorini",
-        subcommands: [Train.self, Inspect.self, SelfPlayInspect.self, Arena.self, ArenaBaseline.self],
+        subcommands: [Train.self, Distill.self, Inspect.self, SelfPlayInspect.self, Arena.self, ArenaBaseline.self],
         defaultSubcommand: Train.self
     )
 
@@ -166,6 +166,112 @@ struct AlphaSantorini: AsyncParsableCommand {
                 )
             }
             await trainer.train(iterations: iterations)
+        }
+    }
+
+    struct Distill: AsyncParsableCommand {
+        static let configuration = CommandConfiguration(
+            commandName: "distill",
+            abstract: "Train a student network directly against fixed teacher policy/value outputs."
+        )
+
+        @Option(help: "Student network filters.")
+        var studentFilters: Int = 192
+
+        @Option(help: "Student residual blocks.")
+        var studentResidualBlocks: Int = 6
+
+        @Option(help: "Teacher checkpoint (safetensors).")
+        var teacherCheckpoint: String = "checkpoints/best.safetensors"
+
+        @Option(help: "Resume student checkpoint (safetensors).")
+        var resumeCheckpoint: String?
+
+        @Option(help: "Starting iteration number for resumed runs.")
+        var startIteration: Int = 0
+
+        @Option(help: "Teacher network filters.")
+        var teacherFilters: Int = 256
+
+        @Option(help: "Teacher residual blocks.")
+        var teacherResidualBlocks: Int = 8
+
+        @Option(help: "Number of distillation iterations.")
+        var iterations: Int = 100
+
+        @Option(help: "Teacher-guided games generated per iteration.")
+        var gamesPerIteration: Int = 10
+
+        @Option(help: "MCTS simulations per teacher-guided move.")
+        var mctsSimulations: Int = 200
+
+        @Option(help: "Maximum plies per generated game.")
+        var maxMoves: Int = 200
+
+        @Option(help: "Training steps per iteration.")
+        var trainingStepsPerIteration: Int = 100
+
+        @Option(help: "Training batch size.")
+        var batchSize: Int = 64
+
+        @Flag(help: "Disable symmetry augmentation for training batches.")
+        var noSymmetryAugmentation: Bool = false
+
+        @Option(help: "Learning rate.")
+        var learningRate: Float = 0.001
+
+        @Option(help: "Replay buffer size in states.")
+        var replayBufferSize: Int = 100_000
+
+        @Option(help: "Policy distillation loss weight.")
+        var policyWeight: Float = 1.0
+
+        @Option(help: "Value distillation loss weight.")
+        var valueWeight: Float = 1.0
+
+        @Option(help: "Max batch size for batched teacher evaluation during self-play.")
+        var selfPlayBatchSize: Int = 16
+
+        @Option(help: "Max concurrent teacher-guided self-play games.")
+        var selfPlayConcurrency: Int = 10
+
+        @Option(help: "Batch flush timeout in microseconds.")
+        var batchTimeoutMicroseconds: UInt64 = 100
+
+        @Option(help: "Checkpoint interval.")
+        var checkpointInterval: Int = 10
+
+        @Option(help: "Checkpoint output directory.")
+        var checkpointDir: String = "Distillation/runs/student_s1_direct_distill/checkpoints"
+
+        func run() async throws {
+            let config = DirectDistillationConfig(
+                studentFilters: studentFilters,
+                studentResidualBlocks: studentResidualBlocks,
+                teacherFilters: teacherFilters,
+                teacherResidualBlocks: teacherResidualBlocks,
+                teacherCheckpoint: URL(filePath: teacherCheckpoint),
+                resumeCheckpoint: resumeCheckpoint.map { URL(filePath: $0) },
+                startIteration: startIteration,
+                iterations: iterations,
+                gamesPerIteration: gamesPerIteration,
+                MCTSSimulations: mctsSimulations,
+                selfPlayBatchSize: selfPlayBatchSize,
+                selfPlayConcurrency: selfPlayConcurrency,
+                batchTimeoutMicroseconds: batchTimeoutMicroseconds,
+                maxMoves: maxMoves,
+                batchSize: batchSize,
+                trainingStepsPerIteration: trainingStepsPerIteration,
+                learningRate: learningRate,
+                replayBufferSize: replayBufferSize,
+                symmetryAugmentation: !noSymmetryAugmentation,
+                policyWeight: policyWeight,
+                valueWeight: valueWeight,
+                checkpointInterval: checkpointInterval,
+                checkpointDirectory: URL(filePath: checkpointDir, directoryHint: .isDirectory)
+            )
+            let trainer = try DirectDistillationTrainer(config: config)
+            try await trainer.train()
         }
     }
 
