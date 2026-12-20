@@ -2,16 +2,18 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#f8f6ee" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, shrink-to-fit=no" />
+    <meta name="theme-color" content="#126f8c" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Santorini" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-    <style>html { background: #f8f6ee; color-scheme: light; }</style>
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <style>html { background: #126f8c; color-scheme: light; }</style>
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
-    <link rel="icon" type="image/svg+xml" href="./assets/dome.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="48x48" href="./icons/favicon-48.png" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <title>Santorini</title>
   </head>
   <body>
@@ -112,20 +114,58 @@
     </main>
 
     <dialog id="game-menu" aria-label="Game menu" autofocus></dialog>
-    <dialog id="rules-dialog" aria-labelledby="rules-title">
-      <form method="dialog">
-        <header><h2 id="rules-title">How to play</h2><button class="link">Close</button></header>
-        <p>Win by moving onto the third level of a tower or leaving your opponent without a legal move.</p>
-        <ol class="rules">
-          <li><b>Place</b> your two workers, one per turn. Blue goes first.</li>
-          <li><b>Move</b> a worker to an open neighboring tile, including diagonals. Climb at most one level or drop any distance.</li>
-          <li><b>Build</b> on an open tile beside the worker you moved. Building on level 3 adds a dome. Nobody can stand on it.</li>
-        </ol>
-        <p>Each roof edge has one, two or three blue tiles to show the level. Blue and coral corners mark each side’s last move and build. Rings show which workers can move.</p>
-        <h3>Controls</h3>
-        <p>Drag to rotate and tilt. Pinch or scroll to zoom. On touchscreens, tap a target to preview it, then tap it again or press Confirm.</p>
-        <p>With the board focused, use the arrow keys or a coordinate such as C3. Press Enter to choose, Escape to go back, or R to reset the view.</p>
-      </form>
+    <dialog id="rules-dialog" aria-labelledby="rules-title" autofocus>
+      <header>
+        <h2 id="rules-title">How to play</h2>
+        <form method="dialog"><button class="link">Close</button></form>
+      </header>
+      <div id="rule-steps" aria-live="polite" aria-atomic="true">
+        <figure>
+          <img src="./assets/guide/place.webp" width="900" height="540" draggable="false"
+            alt="Two blue workers and two coral workers, each on a separate grass tile." />
+          <figcaption>
+            <h3>Place two workers</h3>
+            <p>Place one per turn. Blue goes first.</p>
+          </figcaption>
+        </figure>
+        <figure hidden>
+          <img src="./assets/guide/move.webp" width="900" height="540" draggable="false"
+            alt="The blue target beside the selected worker is one level higher. Diagonal moves count too." />
+          <figcaption>
+            <h3>Move one space</h3>
+            <p>Climb up to one level. Drop any distance.</p>
+          </figcaption>
+        </figure>
+        <figure hidden>
+          <img src="./assets/guide/build.webp" width="900" height="540" draggable="false"
+            alt="Gold plus signs mark open spaces beside the worker who just moved." />
+          <figcaption>
+            <h3>Build beside that worker</h3>
+            <p>Add one level on a gold square.</p>
+          </figcaption>
+        </figure>
+        <figure hidden>
+          <img src="./assets/guide/dome.webp" width="900" height="540" draggable="false"
+            alt="A blue dome covers the roof of a three-level tower." />
+          <figcaption>
+            <h3>Block with a dome</h3>
+            <p>Build on level 3 to close it to both players.</p>
+          </figcaption>
+        </figure>
+        <figure hidden>
+          <img src="./assets/guide/win.webp" width="900" height="540" draggable="false"
+            alt="A gold arrow marks the winning move from level 2 to an open level 3." />
+          <figcaption>
+            <h3>Step up to level 3 to win</h3>
+            <p>You also win if your opponent can’t move.</p>
+          </figcaption>
+        </figure>
+      </div>
+      <footer>
+        <button id="previous-rule" disabled>Back</button>
+        <span id="rule-count"></span>
+        <button id="next-rule" class="primary">Next</button>
+      </footer>
     </dialog>
     <dialog id="history-dialog" aria-labelledby="history-title">
       <form method="dialog">

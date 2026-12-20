@@ -35,6 +35,52 @@ interface Controls {
 
 const element = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
+function setupGuide(): void {
+  const dialog = element<HTMLDialogElement>("rules-dialog");
+  const steps = element("rule-steps");
+  const previous = element<HTMLButtonElement>("previous-rule");
+  const next = element<HTMLButtonElement>("next-rule");
+  const slides = [...steps.querySelectorAll("figure")];
+  const last = slides.length - 1;
+  let index = 0;
+  const show = (step: number) => {
+    if (step < 0 || step > last) return;
+    index = step;
+    slides.forEach((slide, i) => { slide.hidden = i !== index; });
+    previous.disabled = index === 0;
+    next.textContent = index === last ? "Done" : "Next";
+    element("rule-count").textContent = `${index + 1} of ${slides.length}`;
+  };
+  element("open-rules").addEventListener("click", () => {
+    show(0);
+    dialog.showModal();
+  });
+  previous.addEventListener("click", () => show(index - 1));
+  next.addEventListener("click", () => index === last ? dialog.close() : show(index + 1));
+  dialog.addEventListener("keydown", event => {
+    if (event.key === "ArrowLeft") show(index - 1);
+    else if (event.key === "ArrowRight") show(index + 1);
+    else if (event.key === "Home") show(0);
+    else if (event.key === "End") show(last);
+    else return;
+    event.preventDefault();
+  });
+
+  let start: PointerEvent | undefined;
+  steps.addEventListener("pointerdown", event => {
+    if (!event.isPrimary || event.button !== 0) return;
+    steps.setPointerCapture(event.pointerId);
+    start = event;
+  });
+  steps.addEventListener("pointerup", event => {
+    if (start?.pointerId !== event.pointerId) return;
+    const dx = event.clientX - start.clientX;
+    const dy = event.clientY - start.clientY;
+    if (Math.abs(dx) > Math.max(36, Math.abs(dy))) show(index + Math.sign(-dx));
+  });
+  steps.addEventListener("lostpointercapture", () => { start = undefined; });
+}
+
 export class Hud {
   private side = element<HTMLSelectElement>("side");
   private difficulty = element<HTMLSelectElement>("difficulty");
@@ -100,8 +146,7 @@ export class Hud {
       else this.side.value = this.human;
     });
 
-    const rules = element<HTMLDialogElement>("rules-dialog");
-    element("open-rules").addEventListener("click", () => rules.showModal());
+    setupGuide();
     const list = element("move-list");
     element("open-history").addEventListener("click", () => {
       this.historyDialog.append(list);

@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "icons": "node scripts/render-icons.mjs",
+    "guide": "node scripts/render-guide.mjs",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test:ui": "npm run build && node --test tests/board.mjs"

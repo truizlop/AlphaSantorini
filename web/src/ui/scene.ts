@@ -145,6 +145,12 @@ export class BoardScene {
 
   private resize = (): void => {
     this.density = window.devicePixelRatio;
+    // On touch displays Safari can paint beyond even 100lvh and 100vw.
+    // The part behind its controls isn't reported as a safe-area inset.
+    const surface = document.documentElement.style;
+    surface.setProperty("--window-width", this.mobile.matches ? `${window.outerWidth}px` : "100vw");
+    surface.setProperty("--window-height", this.mobile.matches ? `${window.outerHeight}px` : "100dvh");
+    this.container.classList.toggle("side-chrome", this.mobile.matches && window.outerWidth > window.innerWidth);
     const { width, height } = this.container.getBoundingClientRect();
     if (!width || !height) return;
     const style = getComputedStyle(this.container);

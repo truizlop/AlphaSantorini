@@ -27,11 +27,11 @@ export function prepareInstallation(): void {
     const canvas = document.createElement("canvas");
     const context = canvas.getContext("2d", { alpha: false });
     if (!context) return;
-    const paper = getComputedStyle(document.documentElement).backgroundColor;
+    const background = getComputedStyle(document.documentElement).backgroundColor;
     images.forEach((link, index) => {
       canvas.width = index ? long : short;
       canvas.height = index ? short : long;
-      context.fillStyle = paper;
+      context.fillStyle = background;
       context.fillRect(0, 0, canvas.width, canvas.height);
       link.href = canvas.toDataURL("image/png");
       canvas.width = canvas.height = 0;

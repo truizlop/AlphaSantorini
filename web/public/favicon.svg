@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Santorini</title>
+  <!-- Small-size simplification of scripts/app-icon.svg: same palette and
+       composition, without the details that disappear below 48 px. -->
+  <defs>
+    <clipPath id="tile"><rect width="64" height="64" rx="14"/></clipPath>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#169bb6"/>
+      <stop offset="1" stop-color="#99e0dc"/>
+    </linearGradient>
+    <linearGradient id="sea" x2="0" y2="1">
+      <stop stop-color="#0e92ae"/>
+      <stop offset="1" stop-color="#06497a"/>
+    </linearGradient>
+    <radialGradient id="dome" cx=".28" cy=".22" r=".85">
+      <stop stop-color="#2a91e6"/>
+      <stop offset=".6" stop-color="#0059bc"/>
+      <stop offset="1" stop-color="#073b89"/>
+    </radialGradient>
+  </defs>
+  <g clip-path="url(#tile)">
+    <path fill="url(#sky)" d="M0 0h64v44H0z"/>
+    <path fill="url(#sea)" d="M0 44h64v20H0z"/>
+    <path fill="#f3f5da" d="M0 43.5h64v1.2H0z"/>
+    <circle cx="47" cy="17" r="9" fill="#ffda87"/>
+
+    <path d="M4 59l25 3 31-4-10-3H8z" fill="#073c65"/>
+
+    <path fill="url(#dome)" d="M18 24a14 14 0 0 1 28 0v1H18z"/>
+    <path d="M22.5 18.5q3-5 8-7" fill="none" stroke="#98d4fa" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="32" cy="9.6" r="2" fill="#093b86"/>
+
+    <path d="M18 25h20v11H18z" fill="#fff8e4"/>
+    <path d="M38 25h8v11h-8z" fill="#b5cfdb"/>
+    <rect x="16" y="23" width="32" height="3.2" rx="1" fill="#fffdf3"/>
+
+    <path d="M12 37h28v20l-28-1z" fill="#fff8e4"/>
+    <path d="M40 37h13v18l-13 2z" fill="#b5cfdb"/>
+    <rect x="10" y="35" width="45" height="3.4" rx="1" fill="#fffdf3"/>
+
+    <path d="M20 56v-8a5.5 5.5 0 0 1 11 0v8z" fill="#102f51"/>
+    <path d="M21.6 56v-7.6a3.9 3.9 0 0 1 7.8 0V56z" fill="#075caf"/>
+    <path d="M44 48v-3a2.2 2.2 0 0 1 4.4 0v3z" fill="#0c5495"/>
+  </g>
+</svg>

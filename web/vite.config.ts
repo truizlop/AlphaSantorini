@@ -48,7 +48,7 @@ export default defineConfig({
         if (worker?.type !== "chunk") this.error("Missing service worker entry");
         const files = Object.keys(bundle).filter(file => file !== "sw.js" && !file.endsWith(".map"));
         const assets = readdirSync("public", { recursive: true })
-          .filter(file => /\.(webmanifest|wasm|glb|png|svg)$/.test(file)).map(normalizePath);
+          .filter(file => /\.(webmanifest|wasm|glb|png|webp|svg)$/.test(file)).map(normalizePath);
         worker.code = `const PRECACHE = ${JSON.stringify([...files, ...assets].sort())};\n${worker.code}`;
       },
     },

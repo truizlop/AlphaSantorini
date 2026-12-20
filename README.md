@@ -267,8 +267,10 @@ first successful load. The development server skips this step.
 
 To check touch controls, resizing and offline play, run
 `npx playwright install webkit` once in `web/`, then `npm run test:ui`.
-With Chrome installed, `npm run icons` in `web/` regenerates the Home Screen
-icons from `web/scripts/app-icon.svg`. See the [UI report](docs/ui-redesign/README.md)
+With Chrome installed, run `npm run icons` in `web/` to regenerate the Home Screen
+icons from `web/scripts/app-icon.svg` and the browser tab icons from
+`web/public/favicon.svg`, its small-size simplification. Run `npm run guide` there to render the five
+How to play images from the game scene. See the [UI report](docs/ui-redesign/README.md)
 for the controls and browser measurements.
 
 ## Makefile shortcuts

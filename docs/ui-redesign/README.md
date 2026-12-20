@@ -4,6 +4,46 @@ The island is the play surface. The stone rim carries A–E and 1–5, each roof
 
 The captures are local files only and are excluded from the repository. Paths below are relative to `docs/ui-redesign/`.
 
+## Edge-to-edge play and How to play
+
+On the folded iOS 27.2 Duo simulator, Safari reported a 382 × 580 point page inside a 466 × 678 point window. Its largest viewport height was about 618 points and the safe insets were zero. The game now draws the sea across the window. Matching padding keeps the camera centered on the same playable area. The turn strip stays inside the page, above the toolbar. On the unfolded Home Screen app the controls return to the rail, with water visible beyond it under the status column.
+
+An early version of the wider canvas caused the Home Screen app to scale down to 82% on refolding. Setting `shrink-to-fit=no` kept the scale at 100% through both hinge transitions. Positioning the dialog and its backdrop relative to the document kept the sea visible under the side controls even when [refolding with the guide open](edges-after-duo-standalone-guide-refold.png).
+
+The launch image, page and browser tint share the same sea color. The installed app paints the loading screen before setting up WebGL. In cold-launch recordings on both simulators this removed the white flash as the splash screen faded.
+
+| View | Before, `2a554d4` | After |
+| --- | --- | --- |
+| Folded Safari | [Light](edges-before-duo-safari.png) · [Dark](edges-before-duo-dark.png) | [Light](edges-after-duo-safari.png) · [Dark](edges-after-duo-dark.png) |
+| Collapsed toolbar | [Hide Toolbar](edges-before-duo-toolbar-hidden.png) · [Scroll](edges-before-duo-scrolled.png) | [Hide Toolbar](edges-after-duo-toolbar-hidden.png) · [Scroll](edges-after-duo-scrolled.png) |
+| Unfolded Safari | [Board](edges-before-duo-open-safari.png) | [Board](edges-after-duo-open-safari.png) · [Guide](edges-after-duo-open-guide.png) |
+| Folded Home Screen app | [Board](edges-before-duo-standalone.png) | [Board](edges-after-duo-standalone.png) · [After refolding](edges-after-duo-standalone-refold.png) |
+| Unfolded Home Screen app | [Board](edges-before-duo-open-standalone.png) | [Board](edges-after-duo-open-standalone.png) · [Guide](edges-after-duo-standalone-guide-unfold.png) |
+| iPhone 14 | [Safari](edges-before-iphone14.png) | [Safari](edges-after-iphone14.png) · [Guide](edges-after-iphone14-guide.png) · [Home Screen](edges-after-iphone14-standalone.png) |
+| Desktop at 1440 × 900 | [Board](edges-before-desktop.png) · [Rules](edges-before-desktop-rules.png) | [Board](edges-after-desktop.png) · [Guide](edges-after-desktop-rules.png) |
+
+The game locks page scrolling while playing. The Hide Toolbar captures use Safari’s menu on the game itself. For the scroll comparison a temporary test page added a scroll range and held the same board at the top. A real upward swipe collapsed Safari’s toolbar, expanding the usable height to 618 points. Neither build needed a test mode. The reported pale band at the top did not reproduce on the simulator. The scene has no sky or fog overlay. Actual hardware still needs a check for system tint, status-bar blur and launch timing.
+
+### Visual guide
+
+Open **How to play** from the rail or **Menu**. Swipe horizontally, tap **Back** or **Next**, or use the left and right arrow keys. Home and End jump to the first and last steps. Escape closes the guide. The [old rules](edges-before-duo-rules.png) are now five close-ups, also available in the [desktop dialog](edges-after-desktop-rules.png).
+
+Run `npm run guide` from `web/` with Chrome installed to regenerate the 900 × 540 WebPs in `web/public/assets/guide/`. The script uses the game’s three.js scene, workers, buildings and markers. The service worker precaches all five images, **309,360 bytes** in total.
+
+| Image | Bytes | Folded guide |
+| --- | ---: | --- |
+| `place.webp` | 65,508 | [Place](edges-after-duo-guide-place.png) |
+| `move.webp` | 59,942 | [Move](edges-after-duo-guide-move.png) |
+| `build.webp` | 64,172 | [Build](edges-after-duo-guide-build.png) |
+| `dome.webp` | 57,796 | [Dome](edges-after-duo-guide-dome.png) |
+| `win.webp` | 61,942 | [Win](edges-after-duo-guide-win.png) |
+
+With [C3 pending](edges-after-duo-menu.png), I swiped through the guide, opened and closed the Duo hinge, then returned to the [same preview](edges-after-duo-fold-back.png). Confirming placed the worker and the [neural opponent replied](edges-after-duo-reply.png). The installed app also kept the [preview](edges-after-duo-standalone-pending.png) and accepted [the move](edges-after-duo-standalone-reply.png).
+
+For an offline check I stopped the local server and verified that it refused connections. I terminated the installed Duo app, relaunched it from the Home Screen, and opened [all five steps](edges-after-duo-offline-guide.png). After I confirmed C3 the [neural AI placed a worker at C2](edges-after-duo-offline-reply.png).
+
+`npm run build` and the four WebKit tests in `npm run test:ui` passed. The tests also passed with the full model in a temporary build. They include touch targets near both sides, a live fold with the guide open, keyboard and pointer navigation, and decoding all five images and playing a turn with the server stopped.
+
 ## Phone layout and Safari AI
 
 On phones, one strip shows the turn and phase. A provisional action adds the target and confirmation controls. The menu holds side, difficulty, rules, move history, view reset, new game and AI status. An amber dot on Menu signals degraded search. On wider screens the same controls return to the rail. The camera fits the projected rim and a worker on a level-three corner inside the safe area clear of the controls.
@@ -138,7 +178,7 @@ Paths in this table are relative to `web/` unless otherwise marked.
 | `src/ui/workerShowcase.ts` | Refit the existing four-model viewer on resize and use the game typography. |
 | `src/ui/markers.ts` | Legal placement pips, worker rings, blue move dots, gold build crosses, winning arrows, separate corner marks, focus and rejection. |
 | `src/ui/orbit.ts` | Bounded tilt and zoom, pointer capture, multitouch, keyboard orientation and a victory camera that checks sightlines to the workers. |
-| `public/assets/summit.svg`, `public/assets/dome.svg` | Original rule illustration and favicon. |
+| `public/assets/summit.svg`, `public/favicon.svg` | Original rule illustration and favicon (a small-size simplification of the app icon). |
 | `public/assets/font-licenses.txt` | Copyright notices and SIL Open Font License for the bundled fonts. |
 | `tests/board.mjs` | Production WebKit regression using real DOM, keyboard and touch events. |
 | `../README.md` | Updated web setup, model fallback and browser test instructions. |

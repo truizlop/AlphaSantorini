@@ -29,6 +29,19 @@ try {
     }, size);
     await artwork.screenshot({ path: fileURLToPath(new URL(file + ".png", icons)) });
   }
+
+  // Browser tab icons use the simplified artwork in public/favicon.svg, which
+  // stays legible at 16-48 px. Keep its rounded corners transparent.
+  const favicon = await readFile(new URL("../public/favicon.svg", import.meta.url), "utf8");
+  await page.setContent(`<style>html,body{margin:0;background:transparent}svg{display:block}</style>${favicon}`);
+  const tab = page.locator("svg");
+  for (const size of [32, 48]) {
+    await tab.evaluate((element, size) => {
+      element.setAttribute("width", String(size));
+      element.setAttribute("height", String(size));
+    }, size);
+    await tab.screenshot({ path: fileURLToPath(new URL(`favicon-${size}.png`, icons)), omitBackground: true });
+  }
 } finally {
   await browser.close();
 }

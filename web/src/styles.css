@@ -15,6 +15,7 @@
 :root {
   color-scheme: light;
   --paper: #f8f6ee;
+  --sea: #126f8c;
   --ink: #132f43;
   --muted: #596963;
   --rule: #cecfc2;
@@ -28,16 +29,21 @@
   --bottom: env(safe-area-inset-bottom, 0px);
   --left: env(safe-area-inset-left, 0px);
   --right: env(safe-area-inset-right, 0px);
+  --surface-width: max(100vw, var(--window-width, 100vw));
+  --surface-height: max(100lvh, var(--window-height, 100dvh));
   font: 500 16px/1.45 "DM Sans", system-ui, sans-serif;
   color: var(--ink);
-  background: var(--paper);
+  background: var(--sea);
   -webkit-text-size-adjust: 100%;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body, h1, h2, h3, figure, p, ol { margin: 0; }
-html, body { overflow: hidden; overscroll-behavior: none; }
+/* The root owns scrolling. Clipping body as well cuts off the scene
+   where Safari composites its floating controls. */
+html { overflow: hidden; overscroll-behavior: none; }
+body { background: var(--sea); overscroll-behavior: none; }
 button, select {
   font: inherit;
   color: inherit;
@@ -82,10 +88,12 @@ button { font-size: 15px; font-weight: 650; }
   padding: 28px;
   gap: 18px;
   text-align: center;
-  background-color: var(--paper);
+  color: var(--paper);
+  background-color: var(--sea);
   z-index: 4;
 }
-#loading-stage { color: var(--muted); font-size: 15px; }
+#loading-overlay .wordmark { color: inherit; }
+#loading-stage { font-size: 15px; }
 
 #app {
   --rail: calc(clamp(320px, 25.5vw, 406px) + var(--right));
@@ -97,6 +105,7 @@ button { font-size: 15px; font-weight: 650; }
 }
 
 #scene {
+  --extra-x: calc(var(--surface-width) - 100vw);
   position: relative;
   min-height: 0;
   min-width: 0;
@@ -104,9 +113,13 @@ button { font-size: 15px; font-weight: 650; }
   overflow: hidden;
   /* The canvas bleeds through the insets. Orbit fits the playable grid
      inside the content box, clear of the cutout and the phone controls. */
-  padding: var(--top) 0 var(--bottom) var(--left);
-  background: #126f8c;
+  margin-right: calc(-1 * var(--extra-x));
+  padding: var(--top) var(--extra-x) var(--bottom) var(--left);
+  background: var(--sea);
 }
+/* Only draw behind the rail when a system column extends beyond it. */
+#scene.side-chrome { --extra-x: calc(var(--surface-width) - 100vw + var(--rail)); }
+#scene.side-chrome + #hud { z-index: 0; }
 #scene, #scene canvas {
   -webkit-touch-callout: none;
   -webkit-user-select: none;
@@ -317,6 +330,9 @@ select {
 #model[data-degraded="true"] + .actions { margin-top: 6px; }
 #new-game { flex: 1; }
 
+/* Fixed top-layer content clips the sea at Safari's layout edges when
+   the Duo folds. Anchor both the dialog and its shade to the document. */
+dialog, dialog::backdrop { position: absolute; inset: 0; }
 dialog {
   width: min(460px, calc(100vw - var(--left) - var(--right) - 32px));
   max-height: calc(100dvh - var(--top) - var(--bottom) - 40px);
@@ -328,15 +344,52 @@ dialog {
   overflow: auto;
   overscroll-behavior: contain;
 }
-dialog::backdrop { background: rgba(3, 32, 46, .52); }
+dialog::backdrop {
+  width: var(--surface-width);
+  height: var(--surface-height);
+  background: rgba(3, 32, 46, .52);
+}
 dialog header { border-bottom: 1px solid var(--rule); padding-bottom: 8px; margin-bottom: 16px; }
 dialog h2 { font-size: 32px; }
-dialog h3 { margin-top: 24px; }
-dialog p, .rules { font-size: 15px; margin-top: 12px; }
-.rules { padding-left: 20px; }
-.rules li { margin-bottom: 8px; }
+dialog p { font-size: 15px; margin-top: 12px; }
 .choices { margin-top: 20px; }
 #history-dialog #move-list { max-height: calc(70dvh - var(--top) - var(--bottom) - 80px); }
+
+#rules-dialog {
+  --space: clamp(16px, 4vw, 24px);
+  width: min(510px, calc(100vw - var(--left) - var(--right) - 32px));
+  padding: 10px 0 var(--space);
+  outline: none;
+}
+#rules-dialog header, #rules-dialog footer {
+  margin: 0;
+  padding: 0 var(--space) 10px;
+  border: none;
+}
+#rules-title { font-size: 26px; }
+#rule-steps figure, #rule-steps img, #rule-steps figcaption {
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+#rule-steps img { display: block; width: 100%; height: auto; }
+#rule-steps figcaption { padding: var(--space); }
+#rule-steps h3 {
+  font: 510 clamp(25px, 6vw, 32px)/1.08 var(--serif);
+  letter-spacing: -0.035em;
+}
+#rule-steps p { margin-top: 6px; color: var(--muted); font-size: clamp(14px, 3.8vw, 16px); }
+#rules-dialog footer {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  padding-bottom: 0;
+}
+#rule-count { color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+#previous-rule { justify-self: start; text-align: left; }
+#previous-rule:disabled { visibility: hidden; }
+#next-rule { min-width: 90px; justify-self: end; }
 
 @media (hover: hover) {
   button:hover, select:hover { color: var(--blue); }
@@ -382,14 +435,19 @@ dialog p, .rules { font-size: 15px; margin-top: 12px; }
 /* A single uninterrupted board in portrait and short landscape windows. */
 @media (max-width: 719px), (max-height: 510px) {
   #app {
+    --rail: 0px;
     --strip: 52px;
     --edge: clamp(8px, 3vw, 14px);
     grid-template-columns: 100%;
     position: relative;
   }
   #scene {
-    padding-right: var(--right);
-    padding-bottom: calc(var(--bottom) + var(--edge) + var(--strip) + 6px);
+    /* Expand the drawing surface only. Matching padding keeps the grid
+       and the HUD in the original dynamic viewport on every resize. */
+    --extra-y: calc(var(--surface-height) - 100dvh);
+    margin-bottom: calc(-1 * var(--extra-y));
+    padding-right: calc(var(--right) + var(--extra-x));
+    padding-bottom: calc(var(--bottom) + var(--edge) + var(--strip) + 6px + var(--extra-y));
   }
   #hud {
     position: absolute;
@@ -444,9 +502,42 @@ dialog p, .rules { font-size: 15px; margin-top: 12px; }
   #current:not([data-building="true"]):has(#confirm-move[hidden]) #cancel-move { display: none; }
   #current #confirm-move, #current #play-again { padding-inline: 13px; min-height: 44px; }
   #cancel-move { text-decoration: none; color: var(--muted); }
+  #game-menu, #rules-dialog {
+    left: var(--left);
+    right: var(--right);
+    width: min(480px, calc(100vw - var(--left) - var(--right) - 20px));
+    max-width: none;
+    max-height: calc(100dvh - var(--top) - var(--bottom) - 20px);
+    margin: auto auto calc(10px + var(--bottom));
+    border-radius: 16px;
+  }
+  #game-menu:has(+ #rules-dialog[open]) { opacity: 0; }
+  #game-menu:has(+ #rules-dialog[open])::backdrop { background: transparent; }
+}
+
+/* Landscape phones and a wide Duo with Safari's tab bar showing. */
+@media (max-height: 640px) and (min-width: 540px) {
+  #rules-dialog[open] {
+    --space: 16px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto 1fr auto;
+    align-items: center;
+    width: min(760px, calc(100vw - var(--left) - var(--right) - 20px));
+    padding-block: 0;
+  }
+  #rules-dialog header { padding-block: 6px 0; grid-column: 2; }
+  #rule-steps, #rule-steps figure { display: contents; }
+  #rule-steps img { grid-area: 1 / 1 / -1 / 2; }
+  #rule-steps figcaption { grid-column: 2; padding-block: 8px; }
+  #rule-steps h3 { font-size: 25px; }
+  #rule-steps p { font-size: 15px; }
+  #rules-dialog footer { grid-column: 2; padding-bottom: 10px; }
 }
 
 @media (max-width: 359px) {
+  #rules-dialog { --space: 12px; }
+  #rule-steps p { font-size: 13px; }
   #current { gap: 2px; padding-left: 9px; }
   #compact-turn, #current button { font-size: 13px; }
   #current button { padding-inline: 4px; }
@@ -457,8 +548,8 @@ dialog p, .rules { font-size: 15px; margin-top: 12px; }
 @media (max-height: 510px) and (min-width: 580px) and (min-aspect-ratio: 8/5) {
   #app { --dock: clamp(210px, 28vw, 248px); }
   #scene {
-    padding-bottom: var(--bottom);
-    padding-right: calc(var(--right) + var(--dock) + 2 * var(--edge));
+    padding-bottom: calc(var(--bottom) + var(--extra-y));
+    padding-right: calc(var(--right) + var(--dock) + 2 * var(--edge) + var(--extra-x));
   }
   #hud { left: auto; }
   #current {
@@ -475,12 +566,7 @@ dialog p, .rules { font-size: 15px; margin-top: 12px; }
 
 /* The sheet hosts the same elements as the rail, in thumb-friendly order. */
 #game-menu {
-  border-radius: 16px 16px 0 0;
-  width: min(460px, calc(100vw - var(--left) - var(--right)));
-  max-width: none;
-  margin: auto auto 0;
-  max-height: calc(100dvh - var(--top) - 12px);
-  padding: 12px 22px calc(18px + var(--bottom));
+  padding: 12px clamp(14px, 5vw, 22px) 16px;
   outline: none;
 }
 #game-menu #masthead { padding: 0 0 10px; margin: 0; }

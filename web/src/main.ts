@@ -16,6 +16,11 @@ async function main(): Promise<void> {
   }
 
   try {
+    // Let WebKit paint the sea-colored launch screen before the synchronous
+    // WebGL setup. Otherwise the Home Screen splash can fade to white.
+    if (matchMedia("(display-mode: standalone)").matches) {
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    }
     let controller: GameController;
     const scene = new BoardScene(document.getElementById("scene")!, {
       activate: (index, touch) => controller.activate(index, touch),

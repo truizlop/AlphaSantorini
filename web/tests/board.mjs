@@ -21,11 +21,16 @@ async function resize(page, viewport, insets = {}) {
   await page.waitForFunction(() => {
     const canvas = document.querySelector("#scene canvas");
     const box = canvas.getBoundingClientRect();
+    // The old canvas can still have the correct aspect until WebKit sends
+    // resize. In the compact layout the surface must fit the new window.
+    if (document.querySelector("#open-menu").offsetWidth &&
+        (box.width !== outerWidth || box.height !== outerHeight)) return false;
     return box.width && box.height && Math.abs(box.width / box.height - canvas.width / canvas.height) < 0.005;
   });
   const issues = await page.evaluate(({ left = 0, right = 0, top = 0, bottom = 0 }) => {
     const bad = [];
-    const controls = document.querySelector("#game-menu[open]") ?? document.querySelector("main");
+    const controls = document.querySelector("#rules-dialog[open]") ??
+      document.querySelector("#game-menu[open]") ?? document.querySelector("main");
     for (const control of controls.querySelectorAll("button, select")) {
       const r = control.getBoundingClientRect();
       if (!r.width || !r.height) continue;
@@ -84,6 +89,75 @@ function emptyNeighbor(first, pieces) {
     Math.abs(square.charCodeAt(0) - first.charCodeAt(0)) <= 1 && Math.abs(square[1] - first[1]) <= 1);
 }
 
+test("Safari chrome expands the sea without moving playable tiles or the guide", { timeout: 90000 }, async t => {
+  const { page, board, errors } = await openGame(t);
+  await resize(page, safari);
+  const strip = page.locator("#current");
+  const compact = page.locator("#compact-turn");
+  const original = await strip.boundingBox();
+  // The actual folded simulator reports a 382 × 580 viewport inside a
+  // 466 × 678 window. Desktop WebKit doesn't have floating browser chrome.
+  const restoreWindow = await page.evaluateHandle(() => {
+    const outerWidth = Object.getOwnPropertyDescriptor(window, "outerWidth");
+    const outerHeight = Object.getOwnPropertyDescriptor(window, "outerHeight");
+    Object.defineProperties(window, {
+      outerWidth: { configurable: true, get: () => innerWidth + 84 },
+      outerHeight: { configurable: true, get: () => innerHeight + (innerWidth === 382 ? 98 : 0) },
+    });
+    window.dispatchEvent(new Event("resize"));
+    return () => { Object.defineProperties(window, { outerWidth, outerHeight }); };
+  });
+  assert.deepEqual(await board.boundingBox(), { x: 0, y: 0, width: 466, height: 678 });
+  assert.deepEqual(await strip.boundingBox(), original);
+  for (const [file, x] of [["A", 56], ["E", 326], ["C", 191]]) {
+    await page.touchscreen.tap(x, 211);
+    assert.match(await compact.innerText(), new RegExp("^" + file + "3 · Place"));
+  }
+  await page.locator("#open-menu").tap();
+  await page.locator("#open-rules").tap();
+  const guide = page.locator("#rules-dialog");
+  const step = guide.locator("figure:visible");
+  const next = page.locator("#next-rule");
+  const sheet = await guide.boundingBox();
+  assert.ok(sheet.x >= 0 && sheet.x + sheet.width <= safari.width);
+  assert.ok(sheet.y >= 0 && sheet.y + sheet.height <= safari.height);
+  assert.equal(await step.locator("h3").innerText(), "Place two workers");
+  assert.equal(await page.locator("#previous-rule").isDisabled(), true);
+  await page.mouse.move(295, 308);
+  await page.mouse.down();
+  await page.mouse.move(72, 300, { steps: 5 });
+  await page.mouse.up();
+  assert.equal(await step.locator("h3").innerText(), "Move one space");
+  await next.tap();
+  assert.equal(await page.locator("#rule-count").innerText(), "3 of 5");
+  await page.locator("#previous-rule").tap();
+  await page.keyboard.press("ArrowRight");
+  assert.match(await step.locator("h3").innerText(), /Build/);
+  // The installed app keeps the side column even when unfolded.
+  await page.setViewportSize({ width: 867, height: 669 });
+  await page.waitForFunction(() => document.querySelector("#scene canvas").offsetWidth === 951);
+  const rail = await page.locator("#hud").boundingBox();
+  assert.equal(rail.x + rail.width, 867);
+  assert.deepEqual(await board.boundingBox(), { x: 0, y: 0, width: 951, height: 669 });
+  // The same guide must also fit when Safari shows the tab bar.
+  await restoreWindow.evaluate(restore => restore());
+  await resize(page, { width: 951, height: 537 }, { bottom: 34 });
+  await page.keyboard.press("End");
+  assert.equal(await next.innerText(), "Done");
+  await page.keyboard.press("ArrowLeft");
+  assert.match(await step.locator("h3").innerText(), /dome/);
+  await resize(page, { width: 568, height: 272 }, { bottom: 21 });
+  await resize(page, { width: 844, height: 390 }, { left: 59, right: 59, bottom: 21 });
+  await next.tap();
+  assert.match(await step.locator("h3").innerText(), /win/);
+  await next.tap();
+  assert.equal(await guide.isVisible(), false);
+  await resize(page, safari);
+  assert.equal(await compact.innerText(), "C3 · Place");
+  assert.equal(await page.locator("#confirm-move").isVisible(), true);
+  assert.deepEqual(errors, []);
+});
+
 test("a touch preview, move and AI reply survive folding in WebKit", { timeout: 120000 }, async t => {
   const { page, errors, board, history, occupied, choose, waitForReply, setEasy } = await openGame(t);
   await setEasy();
@@ -115,7 +189,7 @@ test("a touch preview, move and AI reply survive folding in WebKit", { timeout: 
   await resize(page, folded, { top: 59, bottom: 34 });
   assert.equal(await page.locator("#difficulty").inputValue(), "easy");
   await page.locator("#open-rules").tap();
-  await page.locator("#rules-dialog button").tap();
+  await page.locator("#rules-dialog header button").tap();
   await page.waitForFunction(() => !document.querySelector("#rules-dialog").open);
   await page.setViewportSize(portrait);
   await page.waitForFunction(() => !document.querySelector("#game-menu").open &&
@@ -219,8 +293,11 @@ test("the installed subpath plays with the preview server stopped", { timeout: 1
   const response = await page.request.get(manifestUrl);
   assert.equal(response.status(), 200);
   const manifest = await response.json();
+  assert.match(await page.locator('meta[name="viewport"]').getAttribute("content"), /shrink-to-fit=no/);
   assert.equal(manifest.display, "standalone");
   assert.equal(manifest.orientation, "any");
+  assert.equal(manifest.theme_color, await page.locator('meta[name="theme-color"]').getAttribute("content"));
+  assert.equal(manifest.background_color, manifest.theme_color);
   assert.equal(new URL(manifest.start_url, manifestUrl).href, url);
   assert.equal(new URL(manifest.scope, manifestUrl).href, url);
   assert.ok(manifest.icons.some(icon => icon.sizes === "512x512" && icon.purpose === "maskable"));
@@ -271,6 +348,20 @@ test("the installed subpath plays with the preview server stopped", { timeout: 1
   assert.equal(await page.evaluate(() => crossOriginIsolated), true);
   await page.locator("#loading-overlay").waitFor({ state: "detached" });
   await resize(page, folded, { top: 59, bottom: 34 });
+  await page.locator("#open-menu").tap();
+  await page.locator("#open-rules").tap();
+  for (const name of ["place", "move", "build", "dome", "win"]) {
+    const image = page.locator("#rule-steps figure:visible img");
+    const src = url + "assets/guide/" + name + ".webp";
+    assert.equal(await image.evaluate(image => image.src), src);
+    assert.ok(await image.getAttribute("alt"));
+    assert.equal(await image.evaluate(async image => {
+      await image.decode();
+      return image.naturalWidth > 0 && (await caches.match(image.src))?.ok;
+    }), true);
+    await page.locator("#next-rule").tap();
+  }
+  await page.locator("#close-menu").tap();
   assert.equal(await place(), opponent);
   await resize(page, { width: 382, height: 678 }, { bottom: 31 });
   await choose(emptyNeighbor("C3", await occupied()));
