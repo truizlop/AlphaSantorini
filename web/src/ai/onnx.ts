@@ -1,4 +1,5 @@
 import * as ort from "onnxruntime-web/wasm";
+import { cacheName, modelUrl } from "../cache";
 import { ACTION_TOTAL } from "../game/actions";
 
 let session: ort.InferenceSession | null = null;
@@ -23,41 +24,31 @@ export async function loadModel(): Promise<void> {
   ort.env.logLevel = "error";
   ort.env.wasm.numThreads = 1;
 
-  const modelVersion = encodeURIComponent(__BUILD_ID__);
-  const modelUrl = `${import.meta.env.BASE_URL}models/santorini.onnx?v=${modelVersion}`;
-  const modelAvailable = await hasModelFile(modelUrl);
-  if (!modelAvailable) {
-    console.warn(`ONNX model not found at ${modelUrl}`);
+  // On the first visit the search worker can start before the service
+  // worker takes control. Use their shared cache directly, including offline.
+  const cache = import.meta.env.PROD && "caches" in self
+    ? await caches.open(cacheName).catch(() => undefined) : undefined;
+  const saved = await cache?.match(modelUrl).catch(() => undefined);
+  if (!saved && !navigator.onLine) return;
+  const response = saved ?? await fetch(modelUrl);
+  if (response.status !== 200 || response.headers.get("content-type")?.includes("text/html")) return;
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  if (bytes.byteLength < 256) {
+    // A Git LFS pointer is served as a successful response on fresh clones.
+    console.warn("ONNX model unavailable. Check Git LFS.");
     return;
   }
   console.log("[ONNX] Creating inference session...");
-  session = await ort.InferenceSession.create(modelUrl, {
+  session = await ort.InferenceSession.create(bytes, {
     executionProviders: ["wasm"],
     graphOptimizationLevel: "all",
   });
   console.log("[ONNX] Session created successfully. Input names:", session.inputNames, "Output names:", session.outputNames);
-}
-
-async function hasModelFile(url: string): Promise<boolean> {
-  try {
-    const response = await fetch(url, { method: "HEAD" });
-    if (response.ok) {
-      // A Git LFS pointer is served as a successful response on fresh clones.
-      const size = Number(response.headers.get("content-length"));
-      if (size > 0 && size < 256) return false;
-      return true;
-    }
-  } catch {
-    // fall through
-  }
-  try {
-    const response = await fetch(url, {
-      method: "GET",
-      headers: { Range: "bytes=0-0" },
-    });
-    return response.ok;
-  } catch {
-    return false;
+  if (cache && !saved) {
+    // Never persist a partial download, an HTML fallback, or a corrupt model.
+    // Storage limits must not disable a session that already works in memory.
+    await cache.put(modelUrl, new Response(bytes, { headers: { "Content-Type": "application/octet-stream" } }))
+      .catch(error => console.warn("Model available for this session only.", error));
   }
 }
 

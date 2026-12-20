@@ -37,7 +37,7 @@
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body, h1, h2, h3, figure, p, ol { margin: 0; }
-body { overflow: hidden; overscroll-behavior: none; }
+html, body { overflow: hidden; overscroll-behavior: none; }
 button, select {
   font: inherit;
   color: inherit;
@@ -105,6 +105,12 @@ button { font-size: 15px; font-weight: 650; }
   overflow: hidden;
   background: #126f8c;
 }
+#scene, #scene canvas {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
 #scene canvas {
   position: absolute;
   inset: 0;
@@ -113,9 +119,6 @@ button { font-size: 15px; font-weight: 650; }
   display: block;
   cursor: grab;
   touch-action: none;
-  -webkit-user-select: none;
-  user-select: none;
-  -webkit-touch-callout: none;
 }
 #scene canvas.interactive { cursor: pointer; }
 #scene canvas.dragging { cursor: grabbing; }
@@ -156,6 +159,7 @@ button { font-size: 15px; font-weight: 650; }
   display: grid;
   grid-template-rows: auto auto minmax(45px, 1fr) auto;
   overflow: auto;
+  overscroll-behavior: contain;
   padding: var(--top) calc(var(--gutter) + var(--right)) calc(var(--gutter) + var(--bottom)) var(--gutter);
   background: var(--paper);
 }

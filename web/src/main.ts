@@ -2,9 +2,11 @@ import "./styles.css";
 
 import { initWasm } from "./engine/wasmBridge";
 import { GameController } from "./game/controller";
+import { prepareInstallation } from "./installation";
 import { BoardScene } from "./ui/scene";
 
 async function main(): Promise<void> {
+  prepareInstallation();
   const loading = document.getElementById("loading-overlay")!;
   if (new URLSearchParams(location.search).has("worker-showcase")) {
     loading.remove();

@@ -259,9 +259,17 @@ cd web
 npm run build
 ```
 
-For the WebKit touch and resize test, run `npx playwright install webkit` once
-in `web/`, then `npm run test:ui`. See the [UI report](docs/ui-redesign/README.md)
-for the controls, screenshots and browser measurements.
+On iPhone, open the deployed site in Safari and choose **Share → Add to Home
+Screen**. Leave **Open as Web App** enabled. Launch Santorini from its icon
+once while connected and let the board and opponent load. The production
+build saves the app files for offline use and caches the neural model after its
+first successful load. The development server skips this step.
+
+To check touch controls, resizing and offline play, run
+`npx playwright install webkit` once in `web/`, then `npm run test:ui`.
+With Chrome installed, `npm run icons` in `web/` regenerates the Home Screen
+icons from `web/scripts/app-icon.svg`. See the [UI report](docs/ui-redesign/README.md)
+for the controls and browser measurements.
 
 ## Makefile shortcuts
 

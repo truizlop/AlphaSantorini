@@ -4,6 +4,8 @@ The island is the play surface. The stone rim carries A–E and 1–5, each roof
 
 ## Matched positions
 
+The captures are local files only and are excluded from the repository.
+
 All paths below are relative to `docs/ui-redesign/`. The PNGs are full browser viewports at the indicated CSS pixel dimensions.
 
 | Position | Original | Redesign |
