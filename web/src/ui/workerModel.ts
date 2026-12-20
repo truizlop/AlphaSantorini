@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 
 export type SantoriniWorkerPlayer = "one" | "two";
 export type SantoriniWorkerId = "one" | "two";
@@ -65,20 +66,20 @@ function createMaterials(player: SantoriniWorkerPlayer): WorkerMaterials {
   return {
     team: standard(
       "worker-team-cloth",
-      isPlayerOne ? 0x185fae : 0x45423b,
+      isPlayerOne ? 0x075ed2 : 0xda381e,
       0.82
     ),
     teamDeep: standard(
       "worker-team-deep",
-      isPlayerOne ? 0x10497f : 0x302e2a,
+      isPlayerOne ? 0x082b68 : 0x862320,
       0.84
     ),
     trim: standard(
       "worker-team-trim",
-      isPlayerOne ? 0xf2e7d1 : 0xd6a34c,
+      isPlayerOne ? 0xfff3d9 : 0xffcd6b,
       0.78
     ),
-    skin: standard("worker-warm-skin", 0xcd8758, 0.55),
+    skin: standard("worker-warm-skin", 0xe59a62, 0.67),
     hair: standard("worker-dark-hair", 0x2c2019, 0.68),
     leather: standard("worker-chestnut-leather", 0x60381f, 0.72),
     eye: standard("worker-glossy-eye", 0x1c1613, 0.18),
@@ -167,6 +168,47 @@ function createSemanticGroup(
   return group;
 }
 
+// Both the pleats and the diagonal sash follow the same cross-sections.
+// The y coordinates are measured from the sole of the miniature.
+const robe = [
+  [0.163, 0.168], [0.166, 0.184], [0.158, 0.218], [0.141, 0.269],
+  [0.14, 0.294], [0.151, 0.336], [0.146, 0.376], [0.137, 0.397],
+  [0.112, 0.415], [0.074, 0.432], [0.03, 0.434],
+];
+
+function drape(profile: number[][]): THREE.LatheGeometry {
+  const cloth = new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), 24);
+  const points = cloth.attributes.position;
+  for (let i = 0; i < points.count; i++) {
+    const x = points.getX(i);
+    const z = points.getZ(i);
+    const y = points.getY(i);
+    const fold = Math.cos(8 * Math.atan2(x, z) + y * 4);
+    const radius = 1 + 0.04 * fold * (1 - THREE.MathUtils.smoothstep(y, 0.174, 0.265));
+    points.setXYZ(i, x * radius, y, z * radius * 0.78);
+  }
+  cloth.computeVertexNormals();
+  return cloth;
+}
+
+function sash(): THREE.PlaneGeometry {
+  const band = new THREE.PlaneGeometry(1, 1, 2, 12);
+  const points = band.attributes.position;
+  for (let i = 0; i < points.count; i++) {
+    const t = points.getY(i) + 0.5;
+    const y = 0.19 + t * 0.227;
+    const x = -0.084 + t * 0.163 + points.getX(i) * 0.049;
+    const j = robe.findIndex(([, height]) => height >= y);
+    const [r1, y1] = robe[j - 1];
+    const [r2, y2] = robe[j];
+    const radius = THREE.MathUtils.lerp(r1, r2, (y - y1) / (y2 - y1));
+    const z = Math.sqrt(Math.max(0, radius * radius - x * x)) * 0.78;
+    points.setXYZ(i, x, y, z + 0.008);
+  }
+  band.computeVertexNormals();
+  return band;
+}
+
 function addSharedBody(
   visual: THREE.Group,
   materials: WorkerMaterials,
@@ -176,6 +218,7 @@ function addSharedBody(
   const torsoPivot = createSemanticGroup("TorsoPivot", visual);
   const neck = createSemanticGroup("Neck", visual, [0, 0.54, 0]);
   const headPivot = createSemanticGroup("HeadPivot", neck);
+  headPivot.rotation.x = -0.22;
   const leftShoulder = createSemanticGroup(
     "Shoulder.L",
     torsoPivot,
@@ -195,77 +238,52 @@ function addSharedBody(
   );
   accessorySocket.userData.socket = "belt-accessory";
 
-  const tunicGeometry = cachedGeometry("tunic", () => {
-    const profile = [
-      new THREE.Vector2(0.16, -0.12),
-      new THREE.Vector2(0.165, -0.09),
-      new THREE.Vector2(0.145, 0.055),
-      new THREE.Vector2(0.118, 0.115),
-    ];
-    return new THREE.LatheGeometry(profile, 16);
-  });
-  addMesh(torsoPivot, "Tunic", tunicGeometry, materials.team, {
-    position: [0, 0.285, 0],
-    scale: [1, 1, 0.78],
-  });
+  addMesh(torsoPivot, "Tunic", cachedGeometry("tunic", () => drape(robe)), materials.team);
 
   addMesh(
     torsoPivot,
     "Undershirt",
-    cachedGeometry(
-      "undershirt",
-      () => new THREE.CylinderGeometry(0.118, 0.132, 0.105, 14)
-    ),
-    materials.trim,
-    {
-      position: [0, 0.385, 0],
-      scale: [1, 1, 0.82],
-    }
+    cachedGeometry("undershirt", () => drape([
+      [0.113, 0.411], [0.12, 0.416], [0.108, 0.429], [0.071, 0.442], [0.045, 0.435],
+    ])),
+    materials.trim
   );
 
   addMesh(
     torsoPivot,
     "HemBand",
-    cachedGeometry("hem-band", () => new THREE.TorusGeometry(0.153, 0.012, 6, 20)),
+    cachedGeometry("hem-band", () => drape([
+      [0.001, 0.165], [0.162, 0.165], [0.168, 0.17], [0.169, 0.182], [0.163, 0.185],
+    ])),
     materials.trim,
-    {
-      position: [0, 0.174, 0],
-      rotation: [Math.PI / 2, 0, 0],
-      scale: [1, 1, 0.78],
-    },
+    {},
     false
   );
 
   addMesh(
     torsoPivot,
     "Belt",
-    cachedGeometry("belt", () => new THREE.TorusGeometry(0.139, 0.014, 6, 20)),
-    materials.leather,
-    {
-      position: [0, 0.286, 0],
-      rotation: [Math.PI / 2, 0, 0],
-      scale: [1, 1, 0.78],
-    }
+    cachedGeometry("belt", () => drape([
+      [0.14, 0.265], [0.155, 0.268], [0.155, 0.294], [0.139, 0.298],
+    ])),
+    materials.leather
   );
 
   addMesh(
     torsoPivot,
     "Sash",
-    cachedGeometry("sash", () => new THREE.BoxGeometry(0.034, 0.26, 0.018)),
+    cachedGeometry("sash", sash),
     materials.trim,
-    {
-      position: [0.006, 0.313, 0.119],
-      rotation: [0, 0, -0.61],
-    },
+    {},
     false
   );
 
   addMesh(
     torsoPivot,
     "BeltBuckle",
-    cachedGeometry("buckle", () => new THREE.BoxGeometry(0.04, 0.035, 0.018)),
+    cachedGeometry("buckle", () => new RoundedBoxGeometry(0.044, 0.036, 0.015, 1, 0.005)),
     materials.trim,
-    { position: [0, 0.284, 0.123] },
+    { position: [0, 0.281, 0.124] },
     false
   );
 
@@ -274,13 +292,21 @@ function addSharedBody(
     "Legs",
     cachedGeometry(
       "leg",
-      () => new THREE.CapsuleGeometry(0.035, 0.085, 4, 8)
+      () => new THREE.CapsuleGeometry(0.037, 0.1, 4, 10)
     ),
     materials.skin,
     [
       { position: [-0.064, 0.125, 0] },
       { position: [0.064, 0.125, 0] },
     ]
+  );
+
+  addInstances(
+    lowerBody,
+    "SandalBands",
+    cachedGeometry("sandal-band", () => new THREE.CylinderGeometry(0.039, 0.04, 0.014, 12)),
+    materials.leather,
+    [-1, 1].map(side => ({ position: [side * 0.064, 0.099, 0] }))
   );
 
   addInstances(
@@ -297,33 +323,41 @@ function addSharedBody(
   addInstances(
     lowerBody,
     "SandalCrossStraps",
-    cachedGeometry("sandal-strap", () => new THREE.BoxGeometry(0.1, 0.013, 0.022)),
+    cachedGeometry("sandal-strap", () =>
+      new THREE.TorusGeometry(0.06, 0.006, 4, 6, Math.PI).scale(1, 0.57, 1)
+    ),
     materials.trim,
     [
       {
-        position: [-0.072, 0.061, 0.04],
+        position: [-0.072, 0.036, 0.058],
         rotation: [0, -0.5, 0],
-        scale: [0.75, 1, 1],
       },
       {
-        position: [-0.072, 0.061, 0.04],
+        position: [-0.072, 0.036, 0.058],
         rotation: [0, 0.5, 0],
-        scale: [0.75, 1, 1],
       },
       {
-        position: [0.072, 0.061, 0.04],
+        position: [0.072, 0.036, 0.058],
         rotation: [0, -0.5, 0],
-        scale: [0.75, 1, 1],
       },
       {
-        position: [0.072, 0.061, 0.04],
+        position: [0.072, 0.036, 0.058],
         rotation: [0, 0.5, 0],
-        scale: [0.75, 1, 1],
       },
     ],
     false
   );
 
+  addInstances(
+    torsoPivot,
+    "Sleeves",
+    cachedGeometry("sleeve", () => new THREE.SphereGeometry(1, 10, 6)),
+    materials.team,
+    [-1, 1].map((side) => ({
+      position: [side * 0.149, 0.381, 0],
+      scale: [0.067, 0.058, 0.068],
+    }))
+  );
   const armGeometry = cachedGeometry(
     "arm",
     () => new THREE.CapsuleGeometry(0.039, 0.14, 4, 8)
@@ -333,12 +367,12 @@ function addSharedBody(
     () => new THREE.SphereGeometry(1, 9, 7)
   );
   addMesh(leftShoulder, "Arm.L", armGeometry, materials.skin, {
-    position: [-0.02, -0.065, 0],
-    rotation: [0, 0, 0.14],
+    position: [-0.02, -0.065, 0.006],
+    rotation: [-0.12, 0, -0.16],
   });
   addMesh(rightShoulder, "Arm.R", armGeometry, materials.skin, {
-    position: [0.02, -0.065, 0],
-    rotation: [0, 0, -0.14],
+    position: [0.02, -0.065, 0.016],
+    rotation: [-0.34, 0, 0.16],
   });
   addMesh(
     leftShoulder,
@@ -353,26 +387,35 @@ function addSharedBody(
     "Hand.R",
     handGeometry,
     materials.skin,
-    { position: [0.04, -0.16, 0.012], scale: [0.045, 0.052, 0.04] },
+    { position: [0.04, -0.148, 0.053], scale: [0.045, 0.05, 0.04] },
     false
   );
 
   addMesh(
     headPivot,
     "Head",
-    cachedGeometry("head", () => new THREE.SphereGeometry(1, 16, 12)),
+    cachedGeometry("head", () => new THREE.SphereGeometry(1, 20, 12)),
     materials.skin,
     { scale: [0.115, 0.135, 0.108] }
   );
 
   addInstances(
     headPivot,
+    "Ears",
+    cachedGeometry("ear", () => new THREE.SphereGeometry(1, 7, 4)),
+    materials.skin,
+    [-1, 1].map(side => ({ position: [side * 0.111, -0.003, 0.004], scale: [0.02, 0.025, 0.018] })),
+    false
+  );
+
+  addInstances(
+    headPivot,
     "Eyes",
-    cachedGeometry("eye", () => new THREE.SphereGeometry(1, 9, 6)),
+    cachedGeometry("eye", () => new THREE.SphereGeometry(1, 8, 5)),
     materials.eye,
     [
-      { position: [-0.043, 0.024, 0.103], scale: [0.017, 0.021, 0.012] },
-      { position: [0.043, 0.024, 0.103], scale: [0.017, 0.021, 0.012] },
+      { position: [-0.043, 0.019, 0.098], scale: [0.014, 0.018, 0.009] },
+      { position: [0.043, 0.019, 0.098], scale: [0.014, 0.018, 0.009] },
     ],
     false
   );
@@ -380,11 +423,11 @@ function addSharedBody(
   addInstances(
     headPivot,
     "Brows",
-    cachedGeometry("brow", () => new THREE.BoxGeometry(0.043, 0.008, 0.009)),
+    cachedGeometry("brow", () => new THREE.CapsuleGeometry(0.004, 0.027, 2, 6).rotateZ(Math.PI / 2)),
     materials.hair,
     [
-      { position: [-0.043, 0.059, 0.099], rotation: [0, 0, -0.12] },
-      { position: [0.043, 0.059, 0.099], rotation: [0, 0, 0.12] },
+      { position: [-0.043, 0.048, 0.092], rotation: [0, -0.38, 0.08] },
+      { position: [0.043, 0.048, 0.092], rotation: [0, 0.38, -0.08] },
     ],
     false
   );
@@ -392,11 +435,11 @@ function addSharedBody(
   addMesh(
     headPivot,
     "Nose",
-    cachedGeometry("nose", () => new THREE.ConeGeometry(0.012, 0.034, 8)),
+    cachedGeometry("nose", () => new THREE.SphereGeometry(1, 10, 7)),
     materials.skin,
     {
-      position: [0, -0.004, 0.112],
-      rotation: [Math.PI / 2, 0, 0],
+      position: [0, -0.009, 0.108],
+      scale: [0.013, 0.014, 0.014],
     },
     false
   );
@@ -406,33 +449,27 @@ function addSharedBody(
     "Smile",
     cachedGeometry(
       "smile",
-      () => new THREE.TorusGeometry(0.036, 0.005, 5, 12, Math.PI)
+      () => new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.031, -0.041, 0.099),
+        new THREE.Vector3(-0.014, -0.052, 0.099),
+        new THREE.Vector3(0, -0.054, 0.099),
+        new THREE.Vector3(0.014, -0.052, 0.099),
+        new THREE.Vector3(0.031, -0.041, 0.099),
+      ]), 8, 0.0036, 4)
     ),
     materials.hair,
-    {
-      position: [0, -0.049, 0.105],
-      rotation: [0, 0, Math.PI],
-    },
+    {},
     false
   );
 
   addInstances(
     torsoPivot,
     workerId === "two" ? "RolledSleeveCuffs" : "UndershirtSleeveCuffs",
-    cachedGeometry("cuff", () => new THREE.TorusGeometry(0.047, 0.009, 5, 12)),
+    cachedGeometry("cuff", () => new THREE.CylinderGeometry(0.053, 0.05, 0.016, 16)),
     materials.trim,
-    [
-      {
-        position: [-0.171, 0.365, 0],
-        rotation: [Math.PI / 2, 0, 0.14],
-        scale: [1, 1, 0.8],
-      },
-      {
-        position: [0.171, 0.365, 0],
-        rotation: [Math.PI / 2, 0, -0.14],
-        scale: [1, 1, 0.8],
-      },
-    ],
+    [-1, 1].map(side => ({
+      position: [side * 0.166, 0.343, 0.004], rotation: [-0.04, 0, side * 0.24],
+    })),
     false
   );
 
@@ -457,13 +494,13 @@ function addBuilderDetails(
           0,
           Math.PI * 2,
           0,
-          Math.PI * 0.48
+          Math.PI * 0.4
         )
     ),
-    materials.trim,
+    materials.team,
     {
-      position: [0, 0.014, -0.006],
-      scale: [0.126, 0.128, 0.102],
+      position: [0, 0.014, -0.004],
+      scale: [0.126, 0.128, 0.116],
     }
   );
 
@@ -474,9 +511,9 @@ function addBuilderDetails(
       "scarf-band",
       () => new THREE.TorusGeometry(0.108, 0.011, 6, 22)
     ),
-    materials.teamDeep,
+    materials.trim,
     {
-      position: [0, 0.029, -0.004],
+      position: [0, 0.059, -0.004],
       rotation: [Math.PI / 2, 0, 0],
       scale: [1.08, 1, 0.96],
     },
@@ -486,7 +523,7 @@ function addBuilderDetails(
   addInstances(
     headPivot,
     "ScarfHairFringe",
-    cachedGeometry("scarf-hair-fringe", () => new THREE.SphereGeometry(1, 9, 7)),
+    cachedGeometry("scarf-hair-fringe", () => new THREE.SphereGeometry(1, 8, 5)),
     materials.hair,
     [
       {
@@ -511,8 +548,8 @@ function addBuilderDetails(
   addMesh(
     headPivot,
     "ScarfKnot",
-    cachedGeometry("scarf-knot", () => new THREE.SphereGeometry(1, 9, 7)),
-    materials.trim,
+    cachedGeometry("scarf-knot", () => new THREE.SphereGeometry(1, 8, 5)),
+    materials.team,
     {
       position: [0.104, -0.006, -0.087],
       scale: [0.037, 0.033, 0.032],
@@ -523,7 +560,7 @@ function addBuilderDetails(
     headPivot,
     "ScarfTails",
     cachedGeometry("scarf-tail", () => new THREE.ConeGeometry(0.032, 0.125, 6)),
-    materials.trim,
+    materials.team,
     [
       {
         position: [0.092, -0.073, -0.087],
@@ -582,15 +619,17 @@ function addBuilderDetails(
     "TrowelBlade",
     cachedGeometry("trowel-blade", () => {
       const shape = new THREE.Shape();
-      shape.moveTo(0, 0.046);
-      shape.lineTo(-0.035, -0.034);
-      shape.lineTo(0.035, -0.034);
+      shape.moveTo(0, -0.046);
+      shape.lineTo(-0.03, 0.033);
+      shape.lineTo(0.03, 0.033);
       shape.closePath();
-      return new THREE.ShapeGeometry(shape);
+      return new THREE.ExtrudeGeometry(shape, {
+        depth: 0.006, bevelSegments: 1, bevelSize: 0.002, bevelThickness: 0.002,
+      });
     }),
     materials.metal,
     {
-      position: [0.218, -0.075, 0.042],
+      position: [0.185, -0.06, 0.035],
       rotation: [0, 0, -0.18],
     },
     false
@@ -637,9 +676,16 @@ function addArchitectDetails(
   addInstances(
     headPivot,
     "HairClumps",
-    cachedGeometry("hair-clump", () => new THREE.SphereGeometry(1, 9, 7)),
+    cachedGeometry("hair-clump", () => new THREE.SphereGeometry(1, 8, 5)),
     materials.hair,
     hairClumps
+  );
+  addMesh(
+    headPivot,
+    "Headband",
+    cachedGeometry("headband", () => new THREE.TorusGeometry(0.121, 0.015, 6, 24)),
+    materials.team,
+    { position: [0, 0.068, -0.01], rotation: [Math.PI / 2, 0, 0], scale: [1.035, 0.88, 1] }
   );
 
   addMesh(
@@ -651,7 +697,7 @@ function addArchitectDetails(
     ),
     materials.paper,
     {
-      position: [0.132, -0.045, 0.087],
+      position: [0.138, -0.046, 0.114],
       rotation: [0, 0, Math.PI / 2],
     },
     false
@@ -667,11 +713,11 @@ function addArchitectDetails(
     materials.teamDeep,
     [
       {
-        position: [0.038, -0.045, 0.087],
+        position: [0.044, -0.046, 0.114],
         rotation: [0, Math.PI / 2, 0],
       },
       {
-        position: [0.226, -0.045, 0.087],
+        position: [0.232, -0.046, 0.114],
         rotation: [0, Math.PI / 2, 0],
       },
     ],
@@ -739,6 +785,8 @@ export function createSantoriniWorkerModel({
     "leg-l": { object: "Legs", instance: 0 },
     "leg-r": { object: "Legs", instance: 1 },
     undershirt: { object: "Undershirt" },
+    sleeves: { object: "Sleeves", instances: [0, 1] },
+    ears: { object: "Ears", instances: [0, 1] },
     belt: { object: "Belt" },
     sash: { object: "Sash" },
     "hand-l": { object: "Hand.L" },
@@ -765,7 +813,7 @@ export function createSantoriniWorkerModel({
     Object.assign(componentMap, {
       "hair-b": {
         object: "HairCap",
-        objects: ["HairCap", "HairClumps"],
+        objects: ["HairCap", "HairClumps", "Headband"],
       },
       "scroll-b": {
         object: "RolledPlan",

@@ -39,9 +39,9 @@ export function mountWorkerShowcase(): WorkerShowcaseHandle {
   Object.assign(heading.style, {
     position: "absolute",
     zIndex: "2",
-    inset: "28px 0 auto",
+    inset: "calc(22px + var(--top)) 0 auto",
     color: "#174c72",
-    fontFamily: "Manrope, sans-serif",
+    fontFamily: '"DM Sans", sans-serif',
     letterSpacing: "4px",
     textAlign: "center",
     pointerEvents: "none",
@@ -49,7 +49,7 @@ export function mountWorkerShowcase(): WorkerShowcaseHandle {
   const title = heading.querySelector("strong");
   const subtitle = heading.querySelector("span");
   if (title instanceof HTMLElement) {
-    Object.assign(title.style, { display: "block", fontSize: "28px" });
+    Object.assign(title.style, { display: "block", fontSize: "clamp(16px, 5vw, 28px)" });
   }
   if (subtitle instanceof HTMLElement) {
     Object.assign(subtitle.style, {
@@ -243,11 +243,11 @@ export function mountWorkerShowcase(): WorkerShowcaseHandle {
     zIndex: "2",
     left: "12%",
     right: "12%",
-    bottom: "28px",
+    bottom: "calc(22px + var(--bottom))",
     display: "grid",
     gridTemplateColumns: "repeat(4, 1fr)",
     color: "#36546a",
-    font: "700 11px Manrope, sans-serif",
+    font: '700 11px "DM Sans", sans-serif',
     letterSpacing: "1px",
     textAlign: "center",
     pointerEvents: "none",
@@ -261,19 +261,23 @@ export function mountWorkerShowcase(): WorkerShowcaseHandle {
 
   const render = (): void => renderer.render(scene, camera);
   const resize = (): void => {
-    const width = window.innerWidth;
-    const height = window.innerHeight;
-    const viewHeight = 1.55;
+    const width = overlay.clientWidth;
+    const height = overlay.clientHeight;
+    if (!width || !height) return;
     const aspect = width / height;
+    const viewHeight = Math.max(1.55, 2.45 / aspect);
+    labels.style.left = labels.style.right = `${50 - 112 / (viewHeight * aspect)}%`;
     camera.left = (-viewHeight * aspect) / 2;
     camera.right = (viewHeight * aspect) / 2;
     camera.top = viewHeight / 2;
     camera.bottom = -viewHeight / 2;
     camera.updateProjectionMatrix();
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(width, height);
     render();
   };
 
+  const observer = new ResizeObserver(resize);
   const handle: WorkerShowcaseHandle = {
     element: overlay,
     setAngle: (angle: number): void => {
@@ -283,14 +287,14 @@ export function mountWorkerShowcase(): WorkerShowcaseHandle {
       render();
     },
     dispose: (): void => {
-      window.removeEventListener("resize", resize);
+      observer.disconnect();
       renderer.dispose();
       overlay.remove();
       delete (window as ShowcaseWindow).__workerShowcase;
     },
   };
 
-  window.addEventListener("resize", resize);
+  observer.observe(overlay);
   resize();
   (window as ShowcaseWindow).__workerShowcase = handle;
   return handle;

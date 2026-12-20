@@ -1,4 +1,4 @@
-import * as ort from "onnxruntime-web";
+import * as ort from "onnxruntime-web/wasm";
 import { ACTION_TOTAL } from "../game/actions";
 
 let session: ort.InferenceSession | null = null;
@@ -19,11 +19,8 @@ export async function loadModel(): Promise<void> {
     return;
   }
 
-  const wasmBase = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.23.2/dist/";
-  ort.env.wasm.wasmPaths = {
-    mjs: `${wasmBase}ort-wasm-simd-threaded.mjs`,
-    wasm: `${wasmBase}ort-wasm-simd-threaded.wasm`,
-  };
+  // Use the installed WASM backend in both Vite and the production worker.
+  ort.env.logLevel = "error";
   ort.env.wasm.numThreads = 1;
 
   const modelVersion = encodeURIComponent(__BUILD_ID__);
@@ -45,6 +42,9 @@ async function hasModelFile(url: string): Promise<boolean> {
   try {
     const response = await fetch(url, { method: "HEAD" });
     if (response.ok) {
+      // A Git LFS pointer is served as a successful response on fresh clones.
+      const size = Number(response.headers.get("content-length"));
+      if (size > 0 && size < 256) return false;
       return true;
     }
   } catch {

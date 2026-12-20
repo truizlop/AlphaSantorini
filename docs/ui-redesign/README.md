@@ -1,0 +1,121 @@
+# Santorini UI and browser checks
+
+The island is the play surface. The stone rim carries A–E and 1–5, each roof edge has one to three blue inlays for its height, and the two players use opposite pairs of corners for their latest destination and build. The board remains visible at game over. The game record begins with the objective and becomes the move list after the first placement.
+
+## Matched positions
+
+All paths below are relative to `docs/ui-redesign/`. The PNGs are full browser viewports at the indicated CSS pixel dimensions.
+
+| Position | Original | Redesign |
+| --- | --- | --- |
+| 1440 × 900 · opening | [Before](before-1440x900-default.png) | [After](after-1440x900-default.png) |
+| 1440 × 900 · level 3 and dome | [Before](before-1440x900-midgame.png) | [After](after-1440x900-midgame.png) |
+| 1440 × 900 · AI win | [Before](before-1440x900-win.png) | [After](after-1440x900-win.png) |
+| 390 × 844 · opening | [Before](before-390x844-default.png) | [After](after-390x844-default.png) |
+| 390 × 844 · level 3 and dome | [Before](before-390x844-midgame.png) | [After](after-390x844-midgame.png) |
+| 390 × 844 · AI win | [Before](before-390x844-win.png) | [After](after-390x844-win.png) |
+
+The original Chrome run used `77f889b` and the model-backed Easy opponent. To compare the same positions, an external Playwright harness replayed its action IDs through the redesigned controller with automatic replies paused. Each ID had to pass the WASM legal-action check. Action 18 leaves a dome at B3 and level 3 at C3. Action 26 wins at C5. This replay is separate from the live games below. The application contains no fixture mode.
+
+```text
+16 12 8 13 57 50 129 39 103 116 50 110 145 114 97 29 140 60
+27 60 37 52 133 121 121 60
+```
+
+The [move preview](chrome-move-1440x900.png) and [dome preview](chrome-dome-1440x900.png) show actual mouse hover after action 20. The [human win](chrome-coral-win-390x844.png) replays the position as Coral and selects B5 → C5 with the mouse.
+
+## Fold and touch evidence
+
+The five WebKit views show the same uncommitted A4 build after B2 → A3. The first tap previews the piece and names the square and resulting level. Tap again or use **Confirm** to commit. **Cancel** backs out one step. A worker selection needs one tap. Drag to orbit and tilt, pinch or scroll to zoom, and use the reset control to return home.
+
+| WebKit view | Capture |
+| --- | --- |
+| Folded portrait | [390 × 844](webkit-folded-390x844.png) |
+| Folded landscape | [844 × 390](webkit-folded-844x390.png) |
+| Unfolded portrait | [768 × 1024](webkit-unfolded-768x1024.png) |
+| Unfolded landscape | [1024 × 768](webkit-unfolded-1024x768.png) |
+| Square | [820 × 820](webkit-square-820x820.png) |
+| AI opening after a side switch | [844 × 390](webkit-opponent-first.png) |
+| End of the 16-action touch game, opened to desktop size | [1440 × 900](webkit-live-1440x900.png) |
+
+- Playwright WebKit used a mobile viewport, touch input and a 3× device scale. The test resized from 768 × 1024 to 1024 × 768 during a 240 ms worker hop. Separate resizes occurred with a destination or build preview pinned and during model search. Selection, provisional moves, history and the eventual AI response survived on the same page. Canceling twice, building, opening history, switching sides and restarting during search also passed.
+- A separate instrumented run sampled the first WebGL draw after seven resizes. The camera and drawing buffer matched the new aspect and each sample near the center contained scene color. The resize event to draw submission took 0.6–15.9 ms in that run. This measures JavaScript submission time, excluding display latency.
+- A 20-size WebKit sweep from 320 × 568 to 1440 × 900 simulated safe insets including 59 px at the top and 34 px at the bottom in portrait. It passed with model and baseline AI. Checks included board bounds, control hit testing, 44 px minimum controls, select text, overflow and camera aspect. Projected cells can be closer than 44 px. Touch picking expands legal hits and uses screen distance to resolve overlaps.
+- Chrome touch events exercised one-finger orbit and two-finger pinch without scrolling or zooming the page. A 3× → 1.5× → 3× density switch at constant CSS size verified live buffer resizing. Reduced motion stops idle rendering and skips animations.
+- With the board focused, use arrow keys or a coordinate such as C3, then Enter or Space. Escape steps back or finishes motion, R or Home resets the view, and +/− zoom.
+
+## Build and verification
+
+From the repository root, with the supplied `web/public/wasm/` package present, run
+
+```sh
+cd web
+npm ci
+npm run build
+npx playwright install webkit
+npm run test:ui
+```
+
+- `npm run build` runs TypeScript with `--noEmit` followed by Vite. Both passed. Vite reports a size advisory for the main Three.js bundle, 708 kB minified and 190 kB gzipped.
+- `npm run test:ui` passed against a local production preview. It checks WebKit touch preview, confirmation, changing insets and orientation, AI replies, occupied placement, illegal build, cancel, a build on the vacated square, move history, control bounds, WebGL context and console errors.
+- Live Easy games used the repository's ONNX weights. Chrome played through the Vite dev server via mouse clicks. WebKit completed 48 actions on a production build served under `/AlphaSantorini/` using keyboard input alone. The AI won with D4 → E4. Play again started a fresh history. Both browsers loaded the production subpath and `?worker-showcase`. No browser console errors or unhandled page exceptions occurred during these games.
+- This checkout had a 133-byte Git LFS pointer. The test server or browser route supplied the exact 37,903,222-byte file separately, verified against the pointer's SHA-256 `0da06afc704da13b00fd145f67f6a782ea9c501d93f5fc52ea5ab245c35b9ae4`. The tracked file is unchanged. With the pointer alone the UI reports baseline MCTS and logs a warning. Use Git LFS to populate the model for neural play.
+
+### Frame measurements
+
+Apple M5 Max, GPU-backed headless Chrome 159 and Playwright WebKit 26.6. Five-second runs counted Three.js rendered frames at the 18-action position after warm-up. The desktop drawing buffer was 1807 × 1549 at a requested 2× scale. The phone used 780 × 833 at a requested 3× scale.
+
+| Browser and CSS viewport | Still camera | Continuous orbit | Orbit p95 RAF interval |
+| --- | ---: | ---: | ---: |
+| Chrome · 1440 × 900 | 60.00 fps | 60.00 fps | 16.67 ms |
+| WebKit · 1440 × 900 | 59.97 fps | 59.19 fps | 19.12 ms |
+| WebKit · 390 × 844 | 29.50 fps | 58.78 fps | 19.22 ms |
+
+The phone intentionally draws ambient water at 30 Hz and requests display cadence during interaction. A second mobile WebKit sample measured 30.10 fps idle and 53.17 fps orbiting. At the matched midgame, the main render went from 293 to 29 draw calls, with 183,786 triangles in the new scene. This count excludes shadow passes.
+
+During the 36-action Chrome game, 4,322 animation frame samples averaged 59.89 fps, with a 16.67 ms p95. Two gaps exceeded 40 ms, at 50 and 116.7 ms, both during an AI search after motion ended. A busier 30-action run averaged 57.46 fps with a 450 ms maximum. The original main-thread search had gaps up to 1.9 seconds on Easy.
+
+Two complete WebKit touch games reached the win screen without losing a selection or action. A 28-action game with 25 viewport changes averaged 55.49 Hz in animation callbacks. A 16-action game with 13 changes averaged 53.89 Hz. The longest gaps were 1.27 s and 708 ms, both during AI searches after the pieces settled. During active motion the longest sampled interval was 69.8 ms. Whole-game samples include the test driver's move selection and viewport changes.
+
+**Limits.** WebKit here is a desktop browser engine with viewport and input emulation. Native Safari remote automation was disabled and no physical iPhone Duo was available. Physical hinge behavior, hardware safe areas, sustained phone thermals and a guaranteed 60 fps across devices remain unverified.
+
+## Implementation notes
+
+I kept the architectural kit and articulated worker structure from `45c715b`. The scene uses the supplied meshes, original geometry and locally generated textures. The game rules, Swift/WASM build, MCTS algorithm, inference math, difficulty settings and trained weights are unchanged.
+
+Paths in this table are relative to `web/` unless otherwise marked.
+
+| File | Change |
+| --- | --- |
+| `index.html` | Semantic status and controls, rules, move list, side-switch confirmation, loading recovery and full-bleed safe-area viewport. |
+| `src/styles.css` | Warm paper, ink, blue and coral. Newsreader titles, DM Sans data, fine rules, keyboard focus and reduced motion. A side rail fits wide and square windows. Tall opened windows get two columns below the board and narrow phones stack the controls. |
+| `src/main.ts` | Prepare the scene and engine together, enable input when ready, preserve the worker showcase and offer retry on startup failure. |
+| `src/ui/hud.ts` | Turn, phase, target height, errors, model availability, result and a single move list shared by the rail and full history dialog. |
+| `src/game/controller.ts` | Derive targets from legal actions, keep a reversible worker move until the build commits, preserve each player's last action and discard replies from canceled searches. |
+| `src/game/search.worker.ts` | Reconstruct the position from action IDs in a separate WASM instance and call the existing search off the main thread. Release replay handles and send the chosen ID back for validation. |
+| `src/engine/wasmBridge.ts` | Load the generated package in either the page or worker, without a window-only import map. |
+| `src/ai/onnx.ts` | Load the installed WASM backend locally, recognize the small LFS pointer before inference, and keep runtime errors visible. |
+| `vite.config.ts` | Resolve the local package and WASM assets, emit the worker beside the HTML for relative deployments, and use matching isolation headers for dev and preview. |
+| `package.json`, `package-lock.json` | Local WASM dependency, two bundled typefaces, Playwright, TypeScript build gate and UI test command. |
+| `src/ui/scene.ts` | ACES, sRGB, PMREM room light, sky and warm sun, contact shadows, depth-aware picking, keyboard, 240 ms height-aware hops and 206 ms drops with a settle. ResizeObserver, visual viewport and density checks repaint the same canvas without resetting motion or state. |
+| `src/ui/island.ts` | Grass tiles, numbered limestone rim, layered cliffs, cypresses, flowering vines, steps, timber landing and skiff. |
+| `src/ui/sea.ts` | A distance texture follows the rock outline. Animated shallow water, caustics, foam and glints share a shader. |
+| `src/ui/materials.ts` | Seeded noise, grass and stucco textures, merged colored meshes and reusable instancing helpers. |
+| `src/ui/sceneAssets.ts` | White tiers with recessed doors, shutters, worn roof borders, level inlays, ribbed blue domes and preview geometry. Four instanced tower batches and one baked mesh per worker. |
+| `src/ui/workerModel.ts` | Raised faces, hair, headwear, cloth folds, sashes, sandals, tools and distinct blue and coral silhouettes on colored bases. |
+| `src/ui/workerShowcase.ts` | Refit the existing four-model viewer on resize and use the game typography. |
+| `src/ui/markers.ts` | Legal placement pips, worker rings, blue move dots, gold build crosses, winning arrows, separate corner marks, focus and rejection. |
+| `src/ui/orbit.ts` | Bounded tilt and zoom, pointer capture, multitouch, keyboard orientation and a victory camera that checks sightlines to the workers. |
+| `public/assets/summit.svg`, `public/assets/dome.svg` | Original rule illustration and favicon. |
+| `public/assets/font-licenses.txt` | Copyright notices and SIL Open Font License for the bundled fonts. |
+| `tests/board.mjs` | Production WebKit regression using real DOM, keyboard and touch events. |
+| `../README.md` | Updated web setup, model fallback and browser test instructions. |
+| `../docs/ui-redesign/` | This report and the linked browser captures. |
+
+### Choices made during testing
+
+- An early toolbar covered the quay in small windows. The camera controls now sit beside New game there. A short landscape layout switches on usable height after insets so the baseline notice also fits.
+- A low, fixed victory shot could hide a worker behind a tower. The camera now checks both screen shapes and climbs only when necessary. Four recorded finishes across five sizes kept all four worker heads in frame and pickable.
+- Disabling depth writes on the translucent dome let the inner white drum wash out the preview. Keeping depth writes restored the cobalt cap.
+- Contact shading, painted occlusion and a cached sun shadow preserved the edge detail without a full-screen SSAO or bloom pass. Mesh uploads and shader preparation happen during startup. The desktop buffer is capped at 2.8 megapixels with a 2048² shadow map. Touch, narrow and high-density views use a 1.55 megapixel budget and 1024² shadows.
+- Lowering desktop resolution did not consistently improve WebKit frame pacing in repeated trials. I kept the higher-quality cap and corrected the idle water clock to avoid skipping extra frames when browser callbacks run late.

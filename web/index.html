@@ -2,78 +2,131 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Santorini — Play the Gods</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Orbitron:wght@500;700&display=swap"
-      rel="stylesheet"
-    />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#f8f6ee" />
+    <link rel="icon" type="image/svg+xml" href="./assets/dome.svg" />
+    <title>Santorini</title>
   </head>
   <body>
-    <script type="importmap">
-      {
-        "imports": {
-          "@bjorn3/browser_wasi_shim": "https://esm.sh/@bjorn3/browser_wasi_shim@0.3.0"
-        }
-      }
-    </script>
-    <div id="loading-overlay">
-      <div class="loading-title">Santorini</div>
-      <div class="loading-spinner"></div>
-      <div id="loading-stage" class="loading-stage">Booting engine...</div>
+    <div id="loading-overlay" role="status">
+      <div class="wordmark">Santorini</div>
+      <p id="loading-stage">Preparing the island…</p>
+      <button id="retry" hidden>Try again</button>
     </div>
-    <div id="app">
-      <div id="scene">
-        <div id="game-over" class="game-over" role="status" aria-live="polite">
-          <div class="game-over-card">
-            <div class="game-over-title">Game Over</div>
-            <div id="game-over-winner" class="game-over-winner">Winner</div>
-            <div id="game-over-subtitle" class="game-over-subtitle"></div>
-            <button id="game-over-restart" class="game-over-button">Play Again</button>
+
+    <main id="app" inert>
+      <section id="scene" aria-label="Game board"></section>
+
+      <aside id="hud" aria-label="Game controls">
+        <header id="masthead">
+          <h1 class="wordmark">Santorini</h1>
+          <button id="open-rules" class="link" aria-haspopup="dialog">How to play</button>
+        </header>
+
+        <section id="current" aria-label="Current turn" aria-live="polite" aria-atomic="true">
+          <div class="turn-line">
+            <span id="turn"></span>
+            <button id="cancel-move" class="link" hidden>Cancel</button>
           </div>
-        </div>
-      </div>
-      <aside id="hud">
-        <div class="panel title">
-          <div class="crest">Santorini</div>
-          <div class="subtitle">Climb, build, and outwit the gods.</div>
-        </div>
-        <div class="panel status">
-          <div class="status-row">
-            <span class="label">Phase</span>
-            <span id="phase">--</span>
+          <h2 id="phase"></h2>
+          <div class="detail">
+            <span id="status"></span>
+            <button id="confirm-move" hidden>Confirm</button>
           </div>
-          <div class="status-row">
-            <span class="label">Turn</span>
-            <span id="turn">--</span>
+        </section>
+
+        <section id="journal" aria-label="Match record">
+          <figure id="objective">
+            <img src="./assets/summit.svg" alt="" width="306" height="160" />
+            <figcaption>
+              <strong>Step onto level 3 to win.</strong>
+              <span>A dome closes a tower to both players.</span>
+            </figcaption>
+          </figure>
+          <div id="moves" hidden>
+            <div class="history-heading">
+              <h2>Move history</h2>
+              <button id="open-history" class="link" aria-haspopup="dialog">View all</button>
+            </div>
+            <div id="move-list" tabindex="0" role="region" aria-label="Moves, most recent first">
+              <ol id="history" reversed></ol>
+            </div>
           </div>
-          <div class="status-row">
-            <span class="label">Status</span>
-            <span id="status">Loading...</span>
+        </section>
+
+        <div id="settings">
+          <div class="options">
+            <label>
+              <span>Play as</span>
+              <span class="select side">
+                <select id="side">
+                  <option value="one">Blue · 1st</option>
+                  <option value="two">Coral · 2nd</option>
+                </select>
+              </span>
+            </label>
+            <label>
+              <span>AI difficulty</span>
+              <span class="select">
+                <select id="difficulty">
+                  <option value="easy">Easy</option>
+                  <option value="medium" selected>Medium</option>
+                  <option value="hard">Hard</option>
+                  <option value="extreme">Extreme</option>
+                </select>
+              </span>
+            </label>
           </div>
-          <div id="ai-status" class="ai-status">AI ready</div>
-        </div>
-        <div class="panel controls">
-          <label for="difficulty">AI Difficulty</label>
-          <select id="difficulty">
-            <option value="easy">Easy</option>
-            <option value="medium" selected>Medium</option>
-            <option value="hard">Hard</option>
-            <option value="extreme">Extreme</option>
-          </select>
-          <button id="cancel-move" class="button-secondary" disabled>Cancel</button>
-          <button id="new-game">New Game</button>
-        </div>
-        <div class="panel hints">
-          <div class="hint">Placement: click any empty tile to place a worker.</div>
-          <div class="hint">Play: select a worker, pick a move, then choose a build.</div>
-          <div class="hint">Win by stepping onto a level 3 tower.</div>
-          <div class="hint">Drag on the board to rotate the view.</div>
+          <p id="ai-status" hidden></p>
+          <div class="actions">
+            <div class="camera-tools" role="group" aria-label="Board view">
+              <button id="zoom-out" aria-label="Zoom out" title="Zoom out (−)">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>
+              </button>
+              <button id="zoom-in" aria-label="Zoom in" title="Zoom in (+)">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>
+              </button>
+              <button id="reset-view" title="Reset view (R)" aria-label="Reset view">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v6h6M4 11a8 8 0 1 1 2.4 6.8"/></svg>
+                <span>Reset view</span>
+              </button>
+            </div>
+            <button id="new-game" class="primary">New game</button>
+          </div>
         </div>
       </aside>
-    </div>
+    </main>
+
+    <dialog id="rules-dialog" aria-labelledby="rules-title">
+      <form method="dialog">
+        <header><h2 id="rules-title">How to play</h2><button class="link">Close</button></header>
+        <p>Win by moving onto the third level of a tower or leaving your opponent without a legal move.</p>
+        <ol class="rules">
+          <li><b>Place</b> your two workers, one per turn. Blue goes first.</li>
+          <li><b>Move</b> a worker to an open neighboring tile, including diagonals. Climb at most one level or drop any distance.</li>
+          <li><b>Build</b> on an open tile beside the worker you moved. Building on level 3 adds a dome. Nobody can stand on it.</li>
+        </ol>
+        <p>Each roof edge has one, two or three blue tiles to show the level. Blue and coral corners mark each side’s last move and build. Rings show which workers can move.</p>
+        <h3>Controls</h3>
+        <p>Drag to rotate and tilt. Pinch or scroll to zoom. On touchscreens, tap a target to preview it, then tap it again or press Confirm.</p>
+        <p>With the board focused, use the arrow keys or a coordinate such as C3. Press Enter to choose, Escape to go back, or R to reset the view.</p>
+      </form>
+    </dialog>
+    <dialog id="history-dialog" aria-labelledby="history-title">
+      <form method="dialog">
+        <header><h2 id="history-title">Move history</h2><button class="link">Close</button></header>
+      </form>
+    </dialog>
+    <dialog id="side-dialog" aria-labelledby="side-title">
+      <form method="dialog">
+        <h2 id="side-title">Switch sides?</h2>
+        <p>Changing sides starts a new game. The current game will end.</p>
+        <div class="choices">
+          <button class="link" value="keep">Keep playing</button>
+          <button class="primary" value="switch">Switch sides</button>
+        </div>
+      </form>
+    </dialog>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

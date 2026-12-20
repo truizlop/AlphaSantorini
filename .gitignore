@@ -24,3 +24,6 @@ web/.vite/
 
 # MLX Metal library
 default.metallib
+
+# UI redesign screenshots (local only)
+docs/ui-redesign/*.png

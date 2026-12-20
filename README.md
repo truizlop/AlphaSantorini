@@ -247,14 +247,10 @@ npm install
 npm run dev
 ```
 
-Expected runtime assets:
-
-- `web/public/wasm/index.js`
-- `web/public/wasm/SantoriniWasm.wasm`
-- `web/public/wasm-loader.js`
-- `web/public/models/santorini.onnx` (optional but recommended)
-
-If the model is missing or fails to load, the UI falls back to baseline MCTS behavior (uniform-network prior/value).
+The page and the AI worker both use the generated package in `web/public/wasm/`.
+Keep that directory in place when installing dependencies. For neural play, fetch
+`web/public/models/santorini.onnx` with Git LFS. If only the pointer is present
+or the model fails to load, the UI identifies the fallback to baseline MCTS.
 
 Build static site:
 
@@ -262,6 +258,10 @@ Build static site:
 cd web
 npm run build
 ```
+
+For the WebKit touch and resize test, run `npx playwright install webkit` once
+in `web/`, then `npm run test:ui`. See the [UI report](docs/ui-redesign/README.md)
+for the controls, screenshots and browser measurements.
 
 ## Makefile shortcuts
 
