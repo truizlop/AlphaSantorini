@@ -419,6 +419,15 @@ test("a finished game can cancel and export a portrait H.264 replay offline", { 
   assert.equal(await history.count(), 23);
   const button = page.locator("#export-replay");
   await button.waitFor({ state: "visible" });
+  // The result dialog sits in the middle of the screen once it settles.
+  await page.waitForFunction(() => document.getElementById("result").getAnimations({ subtree: true })
+    .every(animation => animation.playState === "finished"));
+  const card = await page.locator("#result").boundingBox();
+  const screen = page.viewportSize();
+  assert.ok(Math.abs(card.x + card.width / 2 - screen.width / 2) < 1.5, `result x: ${card.x}`);
+  assert.ok(Math.abs(card.y + card.height / 2 - screen.height / 2) < 1.5, `result y: ${card.y}`);
+  assert.ok(await page.locator("#result-portrait").isVisible(), "winner portrait");
+  if (process.env.RESULT_SHOT) await page.screenshot({ path: process.env.RESULT_SHOT });
   assert.equal(await page.locator("#stat-turns").innerText(), "19");
   assert.equal(await page.locator("#stat-domes").innerText(), "1");
   await button.tap();

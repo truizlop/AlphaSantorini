@@ -1,6 +1,7 @@
 import { BOARD_SIZE } from "../game/actions";
 import type { BoardView } from "./markers";
 import type { Player } from "./sceneAssets";
+import { workerPortrait } from "./portrait";
 
 export type Play = {
   player: Player;
@@ -51,9 +52,11 @@ function drawCrest(svg: SVGElement): void {
     const delay = i * 60 + 120;
     const pair = i === leaves ? [0] : [-34, 30];
     for (const spread of pair) {
-      left.push(`<ellipse class="leaf" cx="0" cy="${(-6.4 * size).toFixed(2)}" rx="${(2.9 * size).toFixed(2)}" ` +
-        `ry="${(6.6 * size).toFixed(2)}" style="--d:${delay}ms" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) ` +
-        `rotate(${(along + spread).toFixed(1)})"/>`);
+      // The placement lives on the group: WebKit lets a CSS animation on
+      // the leaf replace its transform attribute.
+      left.push(`<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${(along + spread).toFixed(1)})">` +
+        `<ellipse class="leaf${spread > 0 ? " light" : ""}" cx="0" cy="${(-6.4 * size).toFixed(2)}" ` +
+        `rx="${(2.9 * size).toFixed(2)}" ry="${(6.6 * size).toFixed(2)}" style="--d:${delay}ms"/></g>`);
     }
   }
   const branch = `<polyline class="stem" points="${stem.join(" ")}"/>${left.join("")}`;
@@ -133,7 +136,7 @@ export class Hud {
   private ended = false;
   private instruction = "";
   private errorTimer?: number;
-  private result = element("result");
+  private result = element<HTMLDialogElement>("result");
   private resultTimer?: number;
   private resultShown = false;
   private exporting?: AbortController;
@@ -198,13 +201,21 @@ export class Hud {
     });
     window.addEventListener("keydown", event => {
       if (event.key === "Escape" && !document.querySelector("dialog[open]")) {
-        if (!this.result.hidden && !this.exporting) this.closeResult();
-        else controls.cancel();
+        controls.cancel();
       }
     });
 
     drawCrest(element("result-crest") as unknown as SVGElement);
     element("close-result").addEventListener("click", () => this.closeResult());
+    // Escape closes the dialog unless a replay is rendering.
+    this.result.addEventListener("cancel", event => { if (this.exporting) event.preventDefault(); });
+    this.result.addEventListener("close", () => { element("open-result").hidden = !this.ended; });
+    this.result.addEventListener("click", event => {
+      if (event.target !== this.result || this.exporting) return;
+      const r = this.result.getBoundingClientRect();
+      const inside = event.clientX >= r.left && event.clientX <= r.right && event.clientY >= r.top && event.clientY <= r.bottom;
+      if (!inside) this.closeResult();
+    });
     element("open-result").addEventListener("click", () => this.openResult());
     element("result-again").addEventListener("click", () => controls.restart(this.human));
     const exportButton = element<HTMLButtonElement>("export-replay");
@@ -244,7 +255,10 @@ export class Hud {
 
   private openResult(): void {
     window.clearTimeout(this.resultTimer);
-    this.result.hidden = false;
+    if (document.querySelector("dialog[open]:not(#result)")) return;
+    if (!this.result.open) this.result.showModal();
+    // Focus the dialog itself so no button wears a focus ring on arrival.
+    this.result.focus({ preventScroll: true });
     element("open-result").hidden = true;
     // Restart the entrance so the crest draws in again.
     this.result.classList.remove("enter");
@@ -254,15 +268,14 @@ export class Hud {
 
   private closeResult(): void {
     if (this.exporting) return;
-    this.result.hidden = true;
-    element("open-result").hidden = !this.ended;
+    this.result.close();
   }
 
   private hideResult(): void {
     window.clearTimeout(this.resultTimer);
     this.exporting?.abort();
     this.resultShown = false;
-    this.result.hidden = true;
+    this.result.close();
     element("open-result").hidden = true;
     element("replay-progress").hidden = true;
   }
@@ -274,6 +287,17 @@ export class Hud {
     const won = winner === player;
     this.result.dataset.player = winner ?? "none";
     this.result.dataset.outcome = !winner ? "draw" : won ? "win" : "loss";
+    const portrait = element<HTMLImageElement>("result-portrait");
+    const figure = top === null ? undefined : view.summary.workers.find(w => w.row * BOARD_SIZE + w.col === top);
+    portrait.hidden = true;
+    if (winner) {
+      try {
+        portrait.src = workerPortrait(winner, figure?.id ?? "one");
+        portrait.hidden = false;
+      } catch (error) {
+        console.warn("Winner portrait unavailable", error);
+      }
+    }
     element("result-title").textContent = !winner ? "Draw" : won ? "Victory" : "Defeat";
     element("result-kicker").textContent = !winner ? "Game over" :
       `${sideName(winner)} wins · ${this.stats.turns} turns`;

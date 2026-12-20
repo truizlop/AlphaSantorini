@@ -149,7 +149,7 @@ async function prepare({ phone, match }) {
   const byId = id => document.getElementById(id);
   await Promise.all([
     document.fonts.load('500 26px Newsreader'), document.fonts.load('660 14px "DM Sans"'),
-    ...[...document.images].map(image => image.decode()),
+    ...[...document.images].filter(image => image.getAttribute("src")).map(image => image.decode()),
   ]);
   await document.fonts.ready;
   controlTimers();
