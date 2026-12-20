@@ -8,13 +8,22 @@ type CameraPose = {
 const rest: CameraPose = { yaw: 0, tilt: 0, zoom: 1, x: 0, z: 0, height: 0, victory: 0 };
 const properties = Object.keys(rest) as (keyof CameraPose)[];
 const clamp = THREE.MathUtils.clamp;
+const eyeDistance = 19;
+
+export type Frame = {
+  width: number; height: number;
+  left: number; top: number; right: number; bottom: number;
+};
 
 export class Orbit {
   readonly camera = new THREE.PerspectiveCamera(26, 1, 0.1, 100);
   private pose = { ...rest };
   private target = { ...rest };
   private narrow = false;
-  private zoomDistance = 1;
+  private frame!: Frame;
+  private bounds = new THREE.Box2();
+  private corner = new THREE.Vector3();
+  private projected = new THREE.Vector2();
   private start = new THREE.Vector2();
   private pointers = new Map<number, THREE.Vector2>();
   private dragged = false;
@@ -88,41 +97,62 @@ export class Orbit {
     this.target.tilt = clamp(this.target.tilt + dy * 0.005, -0.29, 0.5);
   }
 
-  resize(width: number, height: number): void {
-    const aspect = width / height;
-    this.narrow = width < 550 || aspect < 0.86;
-    // Compensate for perspective at the near cliff and leave room for the
-    // pier, including when a fold changes both the aspect and pixel ratio.
-    const horizontal = this.narrow ? 4.25 : 4.84;
-    const vertical = this.narrow ? 4.03 : 4.28;
-    const tan = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
-    this.zoomDistance = Math.max(horizontal / aspect, vertical) / tan;
-    const scale = 1 / (2 * tan * this.zoomDistance);
-    this.camera.setViewOffset(width, height, -height * scale * 0.255, height * scale * 0.17, width, height);
+  resize(frame: Frame): void {
+    this.frame = frame;
+    const width = frame.width - frame.left - frame.right;
+    this.narrow = width < 0.95 * (frame.height - frame.top - frame.bottom);
     this.placeCamera();
   }
 
   private bearing({ yaw, victory }: CameraPose, narrow: boolean): number {
     // Interpolate the framing independently of user rotation. A fold during
     // the final camera move should use the new display's end angle as well.
-    return yaw + (narrow ? 0.145 - victory * 0.12 : 0.35 - victory * 0.25);
+    return yaw + (narrow ? 0.085 - victory * 0.07 : 0.35 - victory * 0.25);
   }
 
   private eye(pose: CameraPose, narrow: boolean, result: THREE.Vector3): THREE.Vector3 {
-    const { x, z, height, zoom, tilt } = pose;
-    const pitch = (narrow ? 0.965 : 0.832) + tilt;
+    const { x, z, height, tilt } = pose;
+    const pitch = (narrow ? 1.025 : 0.832) + tilt;
     const yaw = this.bearing(pose, narrow);
-    const distance = this.zoomDistance / zoom;
-    const y = height - 0.74;
-    const horizontal = Math.cos(pitch) * distance;
-    return result.set(x + Math.sin(yaw) * horizontal, y + Math.sin(pitch) * distance,
+    const horizontal = Math.cos(pitch) * eyeDistance;
+    return result.set(x + Math.sin(yaw) * horizontal, height + Math.sin(pitch) * eyeDistance,
       z + Math.cos(yaw) * horizontal);
+  }
+
+  private includeCorners(radius: number, elevation: number): void {
+    const { x, height, z } = this.pose;
+    for (let i = 0; i < 4; i++) {
+      const p = this.corner.set(x + (i & 1 ? radius : -radius), height + elevation,
+        z + (i & 2 ? radius : -radius)).applyMatrix4(this.camera.matrixWorldInverse);
+      this.bounds.expandByPoint(this.projected.set(p.x / -p.z, p.y / -p.z));
+    }
   }
 
   private placeCamera(): void {
     this.eye(this.pose, this.narrow, this.camera.position);
-    this.camera.lookAt(this.pose.x, this.pose.height - 0.74, this.pose.z);
+    this.camera.lookAt(this.pose.x, this.pose.height, this.pose.z);
     this.camera.updateMatrixWorld();
+
+    // Fit the projected stone rim and a worker on a third-floor corner.
+    // Refit as the board rotates, before applying the player's pinch zoom.
+    const { width, height, left, top, right, bottom } = this.frame;
+    this.bounds.makeEmpty();
+    this.includeCorners(2.84, 0.1);
+    this.includeCorners(2.27, 2.0);
+    const showCliffs = !this.narrow && height > 510;
+    if (showCliffs) this.includeCorners(3.21, -0.84);
+    const { min, max } = this.bounds;
+    const available = height - top - bottom;
+    const scale = Math.min((width - left - right) / (max.x - min.x),
+      available * (showCliffs ? 0.96 : 1) / (max.y - min.y));
+    // Balance the pier and cliff below the tiles against the open water
+    // above. Never spend the room needed for the tallest back-row worker.
+    const spare = available - scale * (max.y - min.y);
+    const lift = Math.min(spare / 2, scale * (this.narrow ? 0.044 : 0.015));
+    this.camera.zoom = this.pose.zoom * scale * 2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) / height;
+    this.camera.setViewOffset(width, height,
+      (right - left + scale * (min.x + max.x)) / 2,
+      (bottom - top - scale * (min.y + max.y)) / 2 + lift, width, height);
   }
 
   step(elapsed: number, instant: boolean): boolean {

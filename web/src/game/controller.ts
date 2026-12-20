@@ -38,14 +38,15 @@ export class GameController {
       restart: side => this.newGame(side),
       confirm: () => { if (this.armed !== null) this.activate(this.armed, false); },
       cancel: () => this.cancel(),
+      retryAI: () => this.retryAI(),
     });
+    window.addEventListener("online", () => this.retryAI());
     this.startSearchWorker();
   }
 
   newGame(player = this.humanPlayer): void {
     if (this.aiThinking || this.model === "failed") {
       this.aiThinking = false;
-      this.search?.terminate();
       this.startSearchWorker();
     }
     this.humanPlayer = player;
@@ -220,7 +221,15 @@ export class GameController {
     this.refresh();
   }
 
+  private retryAI(): void {
+    if (this.model !== "baseline" && this.model !== "failed") return;
+    this.startSearchWorker();
+    this.showTurn();
+    if (this.aiThinking) this.think();
+  }
+
   private startSearchWorker(): void {
+    this.search?.terminate();
     this.model = "loading";
     try {
       const worker = new Worker(new URL("./search.worker.ts", import.meta.url), { type: "module" });

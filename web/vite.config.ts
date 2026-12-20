@@ -1,7 +1,24 @@
 import { readdirSync } from "node:fs";
-import { defineConfig, normalizePath } from "vite";
+import { defineConfig, normalizePath, type Plugin } from "vite";
 
 const buildId = process.env.GITHUB_SHA ?? String(Date.now());
+
+// ORT 1.23.2's bundled Emscripten loader requests a 4 GiB shared memory
+// reservation even with one thread. Safari on iPhone can reject this on
+// subsequent launches. ORT exposes no setting for this maximum. Limit only
+// its heap to 8192 × 64 KiB (512 MiB) and leave the Swift engine untouched.
+function limitOnnxMemory(): Plugin {
+  return {
+    name: "santorini-onnx-memory",
+    enforce: "pre",
+    transform(source, id) {
+      if (!normalizePath(id).split("?")[0].endsWith("/onnxruntime-web/dist/ort.wasm.bundle.min.mjs")) return;
+      const allocation = "new WebAssembly.Memory({initial:256,maximum:65536,shared:!0})";
+      if (!source.includes(allocation)) this.error("Review the WebAssembly memory limit for this ONNX Runtime version.");
+      return source.replace(allocation, allocation.replace("65536", "8192"));
+    },
+  };
+}
 
 export default defineConfig({
   base: "./",
@@ -18,7 +35,7 @@ export default defineConfig({
       },
     },
   },
-  plugins: [{
+  plugins: [limitOnnxMemory(), {
     name: "santorini-offline",
     apply: "build",
     generateBundle: {
@@ -38,6 +55,7 @@ export default defineConfig({
   }],
   worker: {
     format: "es",
+    plugins: () => [limitOnnxMemory()],
     // Keep the search worker beside index.html so the existing relative
     // model URL resolves under the same base path on GitHub Pages.
     rollupOptions: { output: { entryFileNames: "[name]-[hash].js" } },

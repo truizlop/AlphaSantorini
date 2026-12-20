@@ -14,7 +14,7 @@
     "@fontsource-variable/dm-sans": "^5.3.1",
     "@fontsource-variable/newsreader": "^5.3.1",
     "onnxruntime-node": "^1.24.2",
-    "onnxruntime-web": "^1.18.0",
+    "onnxruntime-web": "1.23.2",
     "santoriniwasm": "file:public/wasm",
     "three": "^0.168.0"
   },

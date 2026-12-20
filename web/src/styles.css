@@ -21,7 +21,7 @@
   --blue: #0059b3;
   --coral: #c33b20;
   --serif: Newsreader, Georgia, serif;
-  --gutter: clamp(24px, 2.45vw, 44px);
+  --gutter: clamp(22px, 2.2vw, 40px);
   --side-color: var(--blue);
   --player: var(--blue);
   --top: env(safe-area-inset-top, 0px);
@@ -64,10 +64,10 @@ button { font-size: 15px; font-weight: 650; }
   border-radius: 5px;
   padding: 0 18px;
 }
-.primary { min-height: 50px; }
+.primary { min-height: 46px; }
 .primary:active, #confirm-move:active { background: #144b67; }
 .wordmark {
-  font: 510 51px/1 var(--serif);
+  font: 510 46px/1 var(--serif);
   letter-spacing: -0.061em;
   color: var(--ink);
   padding-top: 0.1em;
@@ -88,8 +88,7 @@ button { font-size: 15px; font-weight: 650; }
 #loading-stage { color: var(--muted); font-size: 15px; }
 
 #app {
-  --rail: clamp(340px, 27.1vw, 430px);
-  container: frame / size;
+  --rail: calc(clamp(320px, 25.5vw, 406px) + var(--right));
   display: grid;
   grid-template-columns: minmax(0, 1fr) var(--rail);
   grid-template-rows: minmax(0, 1fr);
@@ -103,6 +102,9 @@ button { font-size: 15px; font-weight: 650; }
   min-width: 0;
   isolation: isolate;
   overflow: hidden;
+  /* The canvas bleeds through the insets. Orbit fits the playable grid
+     inside the content box, clear of the cutout and the phone controls. */
+  padding: var(--top) 0 var(--bottom) var(--left);
   background: #126f8c;
 }
 #scene, #scene canvas {
@@ -170,11 +172,12 @@ button { font-size: 15px; font-weight: 650; }
   gap: 10px;
 }
 #masthead {
-  padding: clamp(26px, 4.7dvh, 58px) 0 clamp(22px, 3.2dvh, 40px);
+  padding: clamp(18px, 3.35dvh, 42px) 0 clamp(15px, 2.3dvh, 30px);
   border-bottom: 1px solid var(--ink);
 }
-#current { padding: clamp(12px, 3.1dvh, 40px) 0 clamp(17px, 3.9dvh, 46px); }
-.turn-line { min-height: 44px; margin-bottom: 7px; }
+#current { padding: clamp(8px, 1.8dvh, 24px) 0 clamp(12px, 2.4dvh, 32px); }
+#compact-turn, #play-again, #open-menu, #close-menu { display: none; }
+.turn-line { min-height: 44px; margin-bottom: 3px; }
 #turn, .options label > span:first-child, .history-heading h2 {
   font-size: 12px;
   font-weight: 730;
@@ -190,7 +193,7 @@ button { font-size: 15px; font-weight: 650; }
   gap: 9px;
   color: var(--player);
 }
-#turn::before, .side::before, .player::before {
+#turn::before, #compact-turn::before, .side::before, .player::before {
   display: inline-block;
   content: "";
   width: 10px;
@@ -199,10 +202,10 @@ button { font-size: 15px; font-weight: 650; }
   border-radius: 50%;
   flex: none;
 }
-#current[data-thinking="true"] #turn::before { animation: thinking 1s ease-in-out infinite alternate; }
+#current[data-thinking="true"] :is(#turn, #compact-turn)::before { animation: thinking 1s ease-in-out infinite alternate; }
 @keyframes thinking { to { opacity: 0.38; } }
 #phase, dialog h2 {
-  font: 480 clamp(32px, 2.57vw, 42px)/1.04 var(--serif);
+  font: 480 clamp(29px, 2.3vw, 38px)/1.04 var(--serif);
   letter-spacing: -0.043em;
 }
 #current[data-ended="true"] #phase { color: var(--player); }
@@ -238,6 +241,7 @@ button { font-size: 15px; font-weight: 650; }
   max-height: 100%;
 }
 .history-heading { flex: none; padding: 10px 0 7px; }
+.history-heading h2 { font-family: inherit; }
 #move-list {
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -266,7 +270,7 @@ button { font-size: 15px; font-weight: 650; }
 
 #settings {
   border-top: 1px solid var(--ink);
-  padding-top: clamp(18px, 3.6dvh, 40px);
+  padding-top: clamp(14px, 2.6dvh, 30px);
 }
 .options { display: grid; grid-template-columns: 1.18fr 1fr; gap: 22px; }
 .options label { display: grid; min-width: 0; cursor: pointer; }
@@ -305,8 +309,12 @@ select {
   font-weight: 580;
 }
 #side { padding-inline-start: 18px; }
-#ai-status { margin-top: 10px; font-size: 13px; }
-.actions { display: flex; gap: 14px; margin-top: clamp(18px, 3.5dvh, 36px); }
+#model { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 6px; }
+#hud #model[data-degraded="false"] { display: none; }
+#ai-status { font-size: 13px; }
+#retry-ai { flex: none; }
+.actions { display: flex; gap: 14px; margin-top: clamp(14px, 2.6dvh, 30px); }
+#model[data-degraded="true"] + .actions { margin-top: 6px; }
 #new-game { flex: 1; }
 
 dialog {
@@ -337,9 +345,9 @@ dialog p, .rules { font-size: 15px; margin-top: 12px; }
 }
 
 @media (max-width: 1120px) {
-  :root { --gutter: 22px; }
-  #app { --rail: clamp(285px, 32vw, 330px); }
-  .wordmark { font-size: 41px; }
+  :root { --gutter: 19px; }
+  #app { --rail: calc(clamp(274px, 29.5vw, 320px) + var(--right)); }
+  .wordmark { font-size: 38px; }
   .options { gap: 14px; grid-template-columns: 1.33fr 1fr; }
   #history { font-size: 13px; }
   #history li { grid-template-columns: 1.7em 3.5em 1fr max-content; gap: 3px; }
@@ -355,124 +363,141 @@ dialog p, .rules { font-size: 15px; margin-top: 12px; }
   .history-heading { padding-block: 0; }
   .actions { margin-top: 14px; }
   #new-game { min-height: 44px; }
-  #objective { padding: 0; gap: 8px; }
+  #objective { padding: 0 0 10px; gap: 8px; }
+  #objective span { font-size: 13px; text-wrap: balance; }
   #objective strong { font-size: 19px; }
 }
 
-@media (max-height: 495px) and (orientation: landscape) {
-  :root { --gutter: 15px; }
-  #app {
-    --rail: calc(282px + var(--right));
-    --foot: max(8px, var(--bottom));
-    padding-block: var(--top) var(--foot);
-  }
-  /* Measure the controls inside the insets while the sea reaches the edges. */
-  #scene { margin-block: calc(-1 * var(--top)) calc(-1 * var(--foot)); }
-  #hud { padding-block: 0; }
-  #masthead { padding-block: 2px; }
-  .wordmark { font-size: 34px; }
-  #current { padding: 0 0 5px; }
-  #phase { font-size: 27px; }
-  .detail { min-height: 44px; }
-  #objective img, #objective span { display: none; }
-  #settings { padding-top: 8px; }
-  .actions { margin-top: 8px; }
-  #moves { height: 100%; overflow: hidden; }
-  #moves #move-list { overflow: hidden; }
-  #moves #history li:not(:first-child) { display: none; }
-  #ai-status { font-size: 11px; margin-top: 4px; }
-}
-
-@container frame (max-height: 360px) and (orientation: landscape) {
-  #hud {
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-rows: 44px auto 1fr;
-    column-gap: 12px;
-  }
-  #masthead { grid-column: 2; grid-row: 1; padding: 0; border: 0; }
-  #masthead .wordmark { display: none; }
-  #journal { grid-column: 1; grid-row: 1; }
-  #moves { border: 0; }
-  .history-heading h2 { letter-spacing: 0.02em; font-size: 11px; }
-  #journal #objective strong { font-size: 15px; }
-  #current, #settings { grid-column: 1 / -1; }
-  #current { border-top: 1px solid var(--ink); }
-  #settings { align-self: end; padding-top: 4px; }
-  .actions { margin-top: 4px; }
-}
-
-/* A portrait fold keeps the board full-width. The opened, taller display
-   uses a two-column score sheet below it, with no change to the canvas. */
-@media (max-width: 559px) and (orientation: portrait), (max-aspect-ratio: 4/5) and (min-height: 680px) {
-  :root { --gutter: max(20px, 5vw); }
-  #app {
-    grid-template-columns: 100%;
-    grid-template-rows: auto minmax(0, 1fr) auto auto auto;
-    grid-template-areas: "masthead" "scene" "current" "journal" "settings";
-    padding-block: var(--top) var(--bottom);
-  }
-  #hud { display: contents; }
-  #scene { grid-area: scene; }
-  #masthead, #current, #journal, #settings {
-    margin-inline: max(var(--gutter), var(--left)) max(var(--gutter), var(--right));
-  }
-  #masthead { grid-area: masthead; padding: 9px 0; border: 0; }
-  .wordmark { font-size: 37px; }
-  #current { grid-area: current; padding: 4px 0; }
-  #phase { font-size: 31px; }
-  .turn-line { margin-bottom: 0; }
-  .detail { min-height: 44px; }
-  #journal { grid-area: journal; height: 89px; }
-  #moves { overflow: hidden; }
-  .history-heading { padding: 0; }
-  #moves #move-list { overflow: hidden; }
-  #moves #history li:not(:first-child) { display: none; }
-  #objective { gap: 0; padding: 0; text-align: left; align-items: flex-start; border-top: 1px solid var(--rule); }
-  #objective img { display: none; }
-  #objective strong { font-size: 21px; }
-  #settings { grid-area: settings; padding: 14px 0 max(12px, 1.65dvh); }
-  .actions { margin-top: 14px; }
-  #new-game { min-height: 46px; }
-  .options { gap: 22px; }
-}
-
-/* Query the usable space inside the safe-area padding. */
-@container frame (max-width: 559px) and (orientation: portrait) and (max-height: 790px) {
-  #masthead { padding-block: 3px; }
-  #current { padding: 0; }
-  #settings { padding-block: 9px; }
-  .actions { margin-top: 9px; }
-  #new-game { min-height: 44px; }
-}
-
-@container frame (max-width: 559px) and (orientation: portrait) and (max-height: 742px) {
-  #journal { height: 45px; }
-  #objective span, #moves #move-list { display: none; }
-  #objective strong { font-size: 17px; margin: 0; }
-}
-
-@media (min-width: 560px) and (max-aspect-ratio: 4/5) and (min-height: 680px) {
-  #app {
-    grid-template-columns: 1fr 1fr;
-    grid-template-rows: auto minmax(0, 1fr) auto auto;
-    grid-template-areas: "masthead masthead" "scene scene" "current settings" "journal settings";
-  }
-  #masthead { padding: 16px 0; }
-  .wordmark { font-size: 44px; }
-  #current, #journal { margin-right: 16px; }
-  #settings { align-content: center; border: 0; margin-left: 16px; }
-  .options { gap: 14px; }
-  #current { padding-top: 12px; }
-  #journal { margin-bottom: 18px; }
-  .actions { margin-top: 24px; }
-}
-
-@media (max-width: 1120px), (max-aspect-ratio: 4/5), (max-height: 540px) {
+@media (max-width: 1120px), (max-height: 540px), (any-pointer: coarse) {
   .camera-tools { position: static; box-shadow: inset 0 0 0 1px #b1b8ab; }
   #reset-view { padding-inline: 0; }
   #reset-view span { display: none; }
   #new-game { font-size: 14px; padding-inline: 8px; }
 }
+
+@media (any-pointer: coarse) {
+  #zoom-out, #zoom-in, #reset-view::before { display: none; }
+}
+
+/* A single uninterrupted board in portrait and short landscape windows. */
+@media (max-width: 719px), (max-height: 510px) {
+  #app {
+    --strip: 52px;
+    --edge: clamp(8px, 3vw, 14px);
+    grid-template-columns: 100%;
+    position: relative;
+  }
+  #scene {
+    padding-right: var(--right);
+    padding-bottom: calc(var(--bottom) + var(--edge) + var(--strip) + 6px);
+  }
+  #hud {
+    position: absolute;
+    inset: auto var(--right) var(--bottom) var(--left);
+    display: flex;
+    justify-content: center;
+    background: none;
+    padding: var(--edge);
+    pointer-events: none;
+    overflow: visible;
+  }
+  #hud > :not(#current), #turn, #phase, #status { display: none; }
+  #current {
+    pointer-events: auto;
+    display: flex;
+    align-items: center;
+    width: min(100%, 384px);
+    min-height: var(--strip);
+    padding: 4px 5px 4px 14px;
+    gap: 5px;
+    background: var(--paper);
+    border-radius: 9px;
+    box-shadow: 0 2px 8px #002b4733;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  .turn-line, .detail { display: contents; }
+  #compact-turn {
+    flex: 1;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    font-size: 14px;
+    font-weight: 660;
+    line-height: 1.25;
+  }
+  #compact-turn[data-invalid="true"] { color: #a63018; font-size: 13px; }
+  #compact-turn[data-invalid="true"]::before { display: none; }
+  #current button { flex: none; font-size: 14px; padding-inline: 8px; }
+  #open-menu, #play-again { display: block; }
+  #open-menu { position: relative; }
+  #open-menu[data-degraded="true"]::after {
+    content: "";
+    position: absolute;
+    right: 3px;
+    top: 7px;
+    width: 7px;
+    height: 7px;
+    background: #bb5c0c;
+    border-radius: 50%;
+  }
+  #current:not([data-building="true"]):has(#confirm-move[hidden]) #cancel-move { display: none; }
+  #current #confirm-move, #current #play-again { padding-inline: 13px; min-height: 44px; }
+  #cancel-move { text-decoration: none; color: var(--muted); }
+}
+
+@media (max-width: 359px) {
+  #current { gap: 2px; padding-left: 9px; }
+  #compact-turn, #current button { font-size: 13px; }
+  #current button { padding-inline: 4px; }
+  #current #confirm-move { padding-inline: 8px; }
+}
+
+/* On a rotated phone leave the full height to the island. */
+@media (max-height: 510px) and (min-width: 580px) and (min-aspect-ratio: 8/5) {
+  #app { --dock: clamp(210px, 28vw, 248px); }
+  #scene {
+    padding-bottom: var(--bottom);
+    padding-right: calc(var(--right) + var(--dock) + 2 * var(--edge));
+  }
+  #hud { left: auto; }
+  #current {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    width: var(--dock);
+    padding-left: 9px;
+  }
+  #compact-turn { gap: 6px; font-size: 13px; }
+  #open-menu { grid-column: 2; grid-row: 1; }
+  #current #confirm-move { padding-inline: 8px; }
+  #play-again, #current:has(#confirm-move[hidden]) #cancel-move { grid-column: 1 / -1; }
+}
+
+/* The sheet hosts the same elements as the rail, in thumb-friendly order. */
+#game-menu {
+  border-radius: 16px 16px 0 0;
+  width: min(460px, calc(100vw - var(--left) - var(--right)));
+  max-width: none;
+  margin: auto auto 0;
+  max-height: calc(100dvh - var(--top) - 12px);
+  padding: 12px 22px calc(18px + var(--bottom));
+  outline: none;
+}
+#game-menu #masthead { padding: 0 0 10px; margin: 0; }
+#game-menu .wordmark { font-size: 32px; }
+#game-menu #open-rules { margin-left: auto; }
+#game-menu #close-menu { display: block; text-decoration: none; }
+#game-menu #settings { border: 0; padding-top: 20px; }
+#game-menu #model { min-height: 28px; }
+#game-menu .actions { margin-top: 8px; }
+#game-menu #zoom-in, #game-menu #zoom-out, #game-menu #reset-view::before,
+#game-menu #objective { display: none; }
+#game-menu #reset-view { padding-inline: 13px; }
+#game-menu #reset-view span { display: inline; }
+#game-menu #journal { container: none; }
+#game-menu #moves { margin-top: 20px; }
+#game-menu #move-list { max-height: 132px; }
+#game-menu .history-heading { padding-block: 4px; }
 
 @container journal (height < 89px) {
   #moves #move-list { display: none; }
@@ -483,5 +508,5 @@ dialog p, .rules { font-size: 15px; margin-top: 12px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  #current[data-thinking="true"] #turn::before { animation: none; }
+  #current[data-thinking="true"] :is(#turn, #compact-turn)::before { animation: none; }
 }

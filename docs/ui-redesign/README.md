@@ -1,12 +1,42 @@
 # Santorini UI and browser checks
 
-The island is the play surface. The stone rim carries A–E and 1–5, each roof edge has one to three blue inlays for its height, and the two players use opposite pairs of corners for their latest destination and build. The board remains visible at game over. The game record begins with the objective and becomes the move list after the first placement.
+The island is the play surface. The stone rim carries A–E and 1–5, each roof edge has one to three blue inlays for its height, and the two players use opposite pairs of corners for their latest destination and build. The board remains visible at game over.
 
-## Matched positions
+The captures are local files only and are excluded from the repository. Paths below are relative to `docs/ui-redesign/`.
 
-The captures are local files only and are excluded from the repository.
+## Phone layout and Safari AI
 
-All paths below are relative to `docs/ui-redesign/`. The PNGs are full browser viewports at the indicated CSS pixel dimensions.
+On phones, one strip shows the turn and phase. A provisional action adds the target and confirmation controls. The menu holds side, difficulty, rules, move history, view reset, new game and AI status. An amber dot on Menu signals degraded search. On wider screens the same controls return to the rail. The camera fits the projected rim and a worker on a level-three corner inside the safe area clear of the controls.
+
+The comparison uses the [deployed site](https://truizlop.github.io/AlphaSantorini/) at `1a7a95e` and a production build on the same subpath without COOP or COEP headers. Both used the same 37,903,222-byte weights. Canvas height is a percentage of the web viewport, excluding Safari and system controls. Grid width is the approximate horizontal span of the four projected grass corners at the default camera in CSS pixels. The stone rim and cliffs are excluded.
+
+| View and usable viewport | Canvas height | Grid width | Before | After |
+| --- | ---: | ---: | --- | --- |
+| Duo folded, Safari with the reported model error, 382 × 580 | 35.3% → 100% | 150 → 335 | [Before](phone-before-duo-safari-baseline.png) | [After](phone-after-duo-safari.png) |
+| Duo folded, Safari with the model available, 382 × 580 | 40.3% → 100% | 171 → 335 | [Before](phone-before-duo-safari.png) | [After](phone-after-duo-safari.png) |
+| Duo folded, Home Screen, 382 × 678 | 43.9% → 100% | 218 → 335 | [Before](phone-before-duo-standalone.png) | [After](phone-after-duo-standalone.png) |
+| Duo unfolded, Safari, 951 × 585 | 100% → 100% | 442 → 455 | [Before](phone-before-duo-open-safari.png) | [After](phone-after-duo-open-safari.png) |
+| Duo unfolded, Home Screen, 867 × 669 | 100% → 100% | 395 → 519 | [Before](phone-before-duo-open-standalone.png) | [After](phone-after-duo-open-standalone.png) |
+| iPhone 14, Safari, 390 × 699 on a 390 × 844 screen | 50.4% → 100% | 258 → 342 | [Before](phone-before-iphone14-safari.png) | [After](phone-after-iphone14-safari.png) |
+| WebKit, 390 × 844 | 49.4% → 100% | 270 → 342 | [Before](phone-before-iphone.png) | [After](phone-after-iphone.png) |
+| WebKit, 844 × 390 | 100% → 100% | 302 → 389 | [Before](phone-before-landscape.png) | [After](phone-after-landscape.png) |
+| Chrome, 1440 × 900 | 100% → 100% | 697 → 742 | [Before](phone-before-desktop.png) | [After](phone-after-desktop.png) |
+
+### Why the neural opponent failed
+
+On the iOS 27.2 Duo simulator, Safari reproduced the deployed site's intermittent fallback on a return visit. A diagnostic copy of the deployed build read all 37,903,222 bytes from Cache Storage, then failed before inference with `RangeError: Out of memory`. ONNX Runtime Web 1.23.2's bundled loader requested a shared WebAssembly memory with a 16 MiB initial size and a **4 GiB maximum** even with [one inference thread](https://onnxruntime.ai/docs/tutorials/web/env-flags-and-session-options.html). In five failing launches, retrying just that allocation in the same worker with a **512 MiB maximum** succeeded and the session loaded. The maximum is a reservation limit, separate from the model size and initial allocation.
+
+`web/vite.config.ts` limits only that loader in development and production. The version is pinned and the transform rejects a changed allocation expression. Swift memory, SIMD, search, rules and model bytes are unchanged. The fixed worker reported `crossOriginIsolated === false` and `typeof SharedArrayBuffer === "undefined"` on one fresh download and two cache hits. All three loaded and the first evaluation after C3 returned a value of −0.5485. The uninstrumented build showed [Neural AI ready](phone-after-duo-neural.png) and [the C4 reply](phone-after-duo-reply.png). A separate iPhone 14 test interrupted the download, then used Retry AI to [recover](phone-after-iphone14-recovered.png) from [baseline](phone-after-iphone14-interrupted.png) with the C3 preview intact.
+
+### Verification
+
+The native captures used iOS 27.2 Simulator, Safari and Share → Add to Home Screen. Opening the [Duo hinge](https://github.com/artemnovichkov/hinge) with the menu open preserved the [C3 preview](phone-after-duo-preview.png) on the [unfolded display](phone-after-duo-open-preview.png). Folding back and confirming produced an [AI turn](phone-after-duo-thinking.png) and a reply. Physical device memory pressure, thermals and delivery over the user's mobile network still need hardware verification.
+
+`npm run build` and all three WebKit tests in `npm run test:ui` passed. The suite passed both with the Git LFS pointer and with the full production weights in a disposable copy. It covers both outer files by touch, a mid-preview fold, retry, a reload without isolation headers and an offline game with the preview server stopped. A separate 24-size WebKit sweep checked safe areas, targets and camera bounds. Saved legal games exercised the [late board](phone-after-midgame.png), [result](phone-after-result.png) and Play again.
+
+## Earlier redesign comparison
+
+The remaining captures and performance measurements document the earlier redesign, before the phone layout above.
 
 | Position | Original | Redesign |
 | --- | --- | --- |
@@ -79,7 +109,7 @@ During the 36-action Chrome game, 4,322 animation frame samples averaged 59.89 f
 
 Two complete WebKit touch games reached the win screen without losing a selection or action. A 28-action game with 25 viewport changes averaged 55.49 Hz in animation callbacks. A 16-action game with 13 changes averaged 53.89 Hz. The longest gaps were 1.27 s and 708 ms, both during AI searches after the pieces settled. During active motion the longest sampled interval was 69.8 ms. Whole-game samples include the test driver's move selection and viewport changes.
 
-**Limits.** WebKit here is a desktop browser engine with viewport and input emulation. Native Safari remote automation was disabled and no physical iPhone Duo was available. Physical hinge behavior, hardware safe areas, sustained phone thermals and a guaranteed 60 fps across devices remain unverified.
+**Limits.** These earlier performance runs used desktop WebKit with viewport and input emulation. The later Safari checks above used iOS Simulator. Neither measures sustained performance on a physical iPhone.
 
 ## Implementation notes
 
@@ -90,7 +120,7 @@ Paths in this table are relative to `web/` unless otherwise marked.
 | File | Change |
 | --- | --- |
 | `index.html` | Semantic status and controls, rules, move list, side-switch confirmation, loading recovery and full-bleed safe-area viewport. |
-| `src/styles.css` | Warm paper, ink, blue and coral. Newsreader titles, DM Sans data, fine rules, keyboard focus and reduced motion. A side rail fits wide and square windows. Tall opened windows get two columns below the board and narrow phones stack the controls. |
+| `src/styles.css` | Warm paper, ink, blue and coral. Newsreader titles, DM Sans data, fine rules, keyboard focus and reduced motion. A side rail fits wide and square windows. Phones use a turn strip and a menu sheet. |
 | `src/main.ts` | Prepare the scene and engine together, enable input when ready, preserve the worker showcase and offer retry on startup failure. |
 | `src/ui/hud.ts` | Turn, phase, target height, errors, model availability, result and a single move list shared by the rail and full history dialog. |
 | `src/game/controller.ts` | Derive targets from legal actions, keep a reversible worker move until the build commits, preserve each player's last action and discard replies from canceled searches. |
@@ -116,7 +146,7 @@ Paths in this table are relative to `web/` unless otherwise marked.
 
 ### Choices made during testing
 
-- An early toolbar covered the quay in small windows. The camera controls now sit beside New game there. A short landscape layout switches on usable height after insets so the baseline notice also fits.
+- An early toolbar covered the quay in small windows. The phone strip now sits below the board in portrait and beside it in wide, short windows. Pinch adjusts zoom and Reset view is in the menu.
 - A low, fixed victory shot could hide a worker behind a tower. The camera now checks both screen shapes and climbs only when necessary. Four recorded finishes across five sizes kept all four worker heads in frame and pickable.
 - Disabling depth writes on the translucent dome let the inner white drum wash out the preview. Keeping depth writes restored the cobalt cap.
 - Contact shading, painted occlusion and a cached sun shadow preserved the edge detail without a full-screen SSAO or bloom pass. Mesh uploads and shader preparation happen during startup. The desktop buffer is capped at 2.8 megapixels with a 2048² shadow map. Touch, narrow and high-density views use a 1.55 megapixel budget and 1024² shadows.

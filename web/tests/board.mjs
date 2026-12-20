@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
+import { statSync } from "node:fs";
 import { test } from "node:test";
 import { webkit } from "playwright";
 import { preview } from "vite";
 
 const folded = { width: 390, height: 844 };
+const safari = { width: 382, height: 580 };
 const square = { width: 820, height: 820 };
 const portrait = { width: 768, height: 1024 };
 const landscape = { width: 1024, height: 768 };
@@ -23,7 +25,8 @@ async function resize(page, viewport, insets = {}) {
   });
   const issues = await page.evaluate(({ left = 0, right = 0, top = 0, bottom = 0 }) => {
     const bad = [];
-    for (const control of document.querySelectorAll("main button, main select")) {
+    const controls = document.querySelector("#game-menu[open]") ?? document.querySelector("main");
+    for (const control of controls.querySelectorAll("button, select")) {
       const r = control.getBoundingClientRect();
       if (!r.width || !r.height) continue;
       const center = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
@@ -38,8 +41,9 @@ async function resize(page, viewport, insets = {}) {
   assert.deepEqual(issues, [], `Viewport ${viewport.width} × ${viewport.height}`);
 }
 
-async function openGame(t, base = "/") {
-  const server = await preview({ base, preview: { host: "127.0.0.1", port: 0 } });
+async function openGame(t, base = "/", config = {}) {
+  // GitHub Pages serves the same static build without Vite's COOP/COEP headers.
+  const server = await preview({ base, ...config, preview: { host: "127.0.0.1", port: 0 } });
   const disconnect = async () => {
     if (server.httpServer.listening) await new Promise(resolve => server.httpServer.close(resolve));
   };
@@ -64,7 +68,12 @@ async function openGame(t, base = "/") {
   };
   const waitForReply = count => page.waitForFunction(expected =>
     document.querySelectorAll("#history li").length === expected, count);
-  return { page, errors, url, disconnect, board, history, occupied, choose, waitForReply };
+  const setEasy = async () => {
+    await page.locator("#open-menu").tap();
+    await page.selectOption("#difficulty", "easy");
+    await page.locator("#close-menu").tap();
+  };
+  return { page, errors, url, disconnect, board, history, occupied, choose, waitForReply, setEasy };
 }
 
 // Before the first build every empty neighbor is reachable. The vacated
@@ -76,19 +85,44 @@ function emptyNeighbor(first, pieces) {
 }
 
 test("a touch preview, move and AI reply survive folding in WebKit", { timeout: 120000 }, async t => {
-  const { page, errors, board, history, occupied, choose, waitForReply } = await openGame(t);
-  await page.selectOption("#difficulty", "easy");
+  const { page, errors, board, history, occupied, choose, waitForReply, setEasy } = await openGame(t);
+  await setEasy();
   const phase = page.locator("#phase");
   const status = page.locator("#status");
+  const compact = page.locator("#compact-turn");
 
+  await resize(page, safari);
+  assert.deepEqual(await board.boundingBox(), { x: 0, y: 0, ...safari });
+  assert.equal(await compact.innerText(), "Your turn · Place");
+  for (const id of ["masthead", "phase", "journal", "settings", "status", "cancel-move", "confirm-move"]) {
+    assert.equal(await page.locator("#" + id).isVisible(), false, id);
+  }
+  // Both outer files must be playable near the edges of a folded display.
+  for (const [file, x] of [["A", 0.15], ["E", 0.85]]) {
+    await board.tap({ position: { x: safari.width * x, y: safari.height * 0.4 } });
+    assert.match(await compact.innerText(), new RegExp("^" + file + "[1-5] · Place"));
+    await page.locator("#cancel-move").tap();
+    assert.equal(await page.locator("#confirm-move").isVisible(), false);
+  }
   await resize(page, folded, { top: 59, bottom: 34 });
   const box = await board.boundingBox();
+  assert.equal(box.height, folded.height);
   await board.tap({ position: { x: box.width / 2, y: box.height * 0.42 } });
-  const previewText = await status.innerText();
-  assert.match(previewText, /^[A-E][1-5] · Place a worker/);
+  const previewText = await compact.innerText();
+  assert.match(previewText, /^[A-E][1-5] · Place$/);
   const first = previewText.slice(0, 2);
+  await page.locator("#open-menu").tap();
+  await resize(page, folded, { top: 59, bottom: 34 });
+  assert.equal(await page.locator("#difficulty").inputValue(), "easy");
+  await page.locator("#open-rules").tap();
+  await page.locator("#rules-dialog button").tap();
+  await page.waitForFunction(() => !document.querySelector("#rules-dialog").open);
+  await page.setViewportSize(portrait);
+  await page.waitForFunction(() => !document.querySelector("#game-menu").open &&
+    document.querySelector("#hud #settings"));
   await resize(page, portrait);
-  assert.equal(await status.innerText(), previewText);
+  assert.equal(await status.innerText(), previewText + " a worker");
+  assert.equal(await page.locator("#zoom-in").isVisible(), false);
   await page.locator("#confirm-move").tap();
   await resize(page, { width: 844, height: 390 }, { left: 59, right: 59, bottom: 21 });
   await waitForReply(2);
@@ -96,7 +130,7 @@ test("a touch preview, move and AI reply survive folding in WebKit", { timeout: 
 
   const placed = await occupied();
   await choose(first);
-  assert.match(await status.innerText(), /occupied/);
+  assert.match(await compact.innerText(), /occupied/);
   assert.equal(await history.count(), 2);
   await choose(["D4", "B2", "C4"].find(square => !placed.includes(square)));
   await waitForReply(4);
@@ -111,24 +145,74 @@ test("a touch preview, move and AI reply survive folding in WebKit", { timeout: 
   assert.equal(await history.count(), 4);
   await resize(page, { width: 812, height: 375 }, { left: 44, right: 44, bottom: 21 });
   await choose(move);
-  assert.match(await status.innerText(), /empty tile/);
+  assert.match(await compact.innerText(), /empty tile/);
   assert.equal(await history.count(), 4);
   await page.locator("#cancel-move").tap();
-  assert.equal(await phase.innerText(), "Move a worker");
+  assert.equal(await compact.innerText(), "Your turn · Move");
   await choose(move);
   await choose(first);
   await resize(page, folded);
   await waitForReply(6);
   assert.equal(await history.nth(1).textContent(), `${first} → ${move}`);
   assert.equal(await page.locator("#history .build").nth(1).textContent(), `${first} · Level 1`);
+  await page.locator("#open-menu").tap();
   await page.locator("#open-history").tap();
   assert.equal(await page.locator("#history-dialog li").count(), 6);
   await page.locator("#history-dialog button").tap();
+  await page.locator("#reset-view").tap();
+  assert.equal(await page.locator("#game-menu").isVisible(), false);
+  assert.deepEqual(errors, []);
+});
+
+test("the Pages build can retry AI and reload without cross-origin isolation", { timeout: 120000 }, async t => {
+  let requests = 0;
+  const { page, board, errors, waitForReply } = await openGame(t, "/AlphaSantorini/", {
+    configFile: false,
+    plugins: [{
+      name: "unavailable-model-on-first-request",
+      configurePreviewServer(server) {
+        server.middlewares.use((request, response, next) => {
+          if (!request.url.includes("santorini.onnx") || ++requests > 1) return next();
+          // Same response as the service worker when an uncached transfer fails.
+          response.writeHead(204).end();
+        });
+      },
+    }],
+  });
+  const hasWeights = statSync("dist/models/santorini.onnx", { throwIfNoEntry: false })?.size > 256;
+  for (const viewport of [safari, { width: 382, height: 678 }]) {
+    await resize(page, viewport);
+    assert.equal(await page.evaluate(() => crossOriginIsolated), false);
+    await board.tap({ position: { x: 190, y: viewport.height * 0.4 } });
+    const preview = await page.locator("#compact-turn").innerText();
+    assert.match(preview, /^[A-E][1-5] · Place$/);
+    await page.locator("#open-menu").tap();
+    const model = page.locator("#ai-status");
+    await page.selectOption("#difficulty", "easy");
+    if (viewport === safari) {
+      await page.locator("#retry-ai").waitFor();
+      assert.match(await model.innerText(), /Baseline/);
+      await page.locator("#retry-ai").tap();
+    }
+    await page.waitForFunction(() => !document.querySelector("#ai-status").textContent.includes("Loading"));
+    assert.equal(await model.innerText(), hasWeights ? "Neural AI ready" : "Baseline AI · model unavailable");
+    assert.equal(await page.locator("#retry-ai").isVisible(), !hasWeights);
+    assert.equal(await page.locator("#zoom-out").isVisible(), false);
+    await page.locator("#close-menu").tap();
+    assert.equal(await page.locator("#compact-turn").innerText(), preview);
+    await page.locator("#confirm-move").tap();
+    await waitForReply(2);
+    if (viewport === safari) {
+      await page.reload();
+      await page.locator("#loading-overlay").waitFor({ state: "detached" });
+    }
+  }
+  assert.equal(requests, hasWeights ? 2 : 3);
   assert.deepEqual(errors, []);
 });
 
 test("the installed subpath plays with the preview server stopped", { timeout: 120000 }, async t => {
-  const { page, errors, url, disconnect, history, occupied, choose, waitForReply } =
+  const { page, errors, url, disconnect, history, occupied, choose, waitForReply, setEasy } =
     await openGame(t, "/AlphaSantorini/");
   const manifestUrl = await page.locator('link[rel="manifest"]').evaluate(link => link.href);
   assert.equal(manifestUrl, url + "manifest.webmanifest");
@@ -164,10 +248,10 @@ test("the installed subpath plays with the preview server stopped", { timeout: 1
   assert.equal(await page.evaluate(async () => (await navigator.serviceWorker.ready).scope), url);
 
   const place = async () => {
-    await page.selectOption("#difficulty", "easy");
+    await setEasy();
     await choose("C3");
     await waitForReply(2);
-    assert.equal(await history.last().innerText(), "Place C3");
+    assert.equal(await history.last().textContent(), "Place C3");
     return page.locator("#ai-status").textContent();
   };
   const opponent = await place();

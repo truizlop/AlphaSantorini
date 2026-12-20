@@ -28,9 +28,11 @@
         <header id="masthead">
           <h1 class="wordmark">Santorini</h1>
           <button id="open-rules" class="link" aria-haspopup="dialog">How to play</button>
+          <button id="close-menu" class="link">Done</button>
         </header>
 
         <section id="current" aria-label="Current turn" aria-live="polite" aria-atomic="true">
+          <span id="compact-turn"></span>
           <div class="turn-line">
             <span id="turn"></span>
             <button id="cancel-move" class="link" hidden>Cancel</button>
@@ -40,6 +42,8 @@
             <span id="status"></span>
             <button id="confirm-move" hidden>Confirm</button>
           </div>
+          <button id="play-again" class="primary" hidden>Play again</button>
+          <button id="open-menu" aria-haspopup="dialog" aria-controls="game-menu">Menu</button>
         </section>
 
         <section id="journal" aria-label="Match record">
@@ -84,7 +88,10 @@
               </span>
             </label>
           </div>
-          <p id="ai-status" hidden></p>
+          <div id="model">
+            <span id="ai-status" role="status"></span>
+            <button id="retry-ai" class="link" hidden>Retry AI</button>
+          </div>
           <div class="actions">
             <div class="camera-tools" role="group" aria-label="Board view">
               <button id="zoom-out" aria-label="Zoom out" title="Zoom out (−)">
@@ -104,6 +111,7 @@
       </aside>
     </main>
 
+    <dialog id="game-menu" aria-label="Game menu" autofocus></dialog>
     <dialog id="rules-dialog" aria-labelledby="rules-title">
       <form method="dialog">
         <header><h2 id="rules-title">How to play</h2><button class="link">Close</button></header>

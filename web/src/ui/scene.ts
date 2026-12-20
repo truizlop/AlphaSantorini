@@ -41,7 +41,7 @@ export class BoardScene {
   private hits: Hit[] = [];
   private previousFrame = 0;
   private waterDeadline = 0;
-  private viewport = { width: 0, height: 0, dpr: 0 };
+  private viewport = { width: 0, height: 0, dpr: 0, left: 0, top: 0, right: 0, bottom: 0 };
   private density = window.devicePixelRatio;
   private lowPower = false;
   private dirty = true;
@@ -147,14 +147,22 @@ export class BoardScene {
     this.density = window.devicePixelRatio;
     const { width, height } = this.container.getBoundingClientRect();
     if (!width || !height) return;
+    const style = getComputedStyle(this.container);
+    const left = parseFloat(style.paddingLeft);
+    const top = parseFloat(style.paddingTop);
+    const right = parseFloat(style.paddingRight);
+    const bottom = parseFloat(style.paddingBottom);
+    if (width <= left + right || height <= top + bottom) return;
     this.lowPower = this.mobile.matches || width < 600 || this.density > 2;
     const dpr = Math.min(this.density, this.lowPower ? 2 : 1.75,
       Math.sqrt((this.lowPower ? 1550000 : 2800000) / (width * height)));
     const shadow = this.sun.shadow;
     const resolution = this.lowPower ? 1024 : 2048;
-    if (this.viewport.width === width && this.viewport.height === height &&
-      this.viewport.dpr === dpr && shadow.mapSize.width === resolution) return;
-    this.viewport = { width, height, dpr };
+    const previous = this.viewport;
+    if (previous.width === width && previous.height === height && previous.dpr === dpr &&
+      previous.left === left && previous.right === right && previous.top === top &&
+      previous.bottom === bottom && shadow.mapSize.width === resolution) return;
+    this.viewport = { width, height, dpr, left, top, right, bottom };
     if (shadow.mapSize.width !== resolution) {
       shadow.mapSize.set(resolution, resolution);
       shadow.radius = resolution / 570;
@@ -162,7 +170,7 @@ export class BoardScene {
       shadow.map = null;
       this.renderer.shadowMap.needsUpdate = true;
     }
-    this.orbit.resize(width, height);
+    this.orbit.resize(this.viewport);
     this.renderer.setDrawingBufferSize(width, height, dpr);
     // A resize clears the WebGL drawing buffer. Repaint in the same frame,
     // preserving the current interpolation, selection and user camera offsets.

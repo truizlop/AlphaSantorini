@@ -30,6 +30,7 @@ interface Controls {
   restart: (side: Player) => void;
   cancel: () => void;
   confirm: () => void;
+  retryAI: () => void;
 }
 
 const element = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -38,6 +39,8 @@ export class Hud {
   private side = element<HTMLSelectElement>("side");
   private difficulty = element<HTMLSelectElement>("difficulty");
   private current = element("current");
+  private compact = element("compact-turn");
+  private compactTurn = "";
   private status = element("status");
   private confirm = element<HTMLButtonElement>("confirm-move");
   private cancel = element<HTMLButtonElement>("cancel-move");
@@ -45,13 +48,43 @@ export class Hud {
   private moves = element("moves");
   private historyDialog = element<HTMLDialogElement>("history-dialog");
   private switchDialog = element<HTMLDialogElement>("side-dialog");
+  private menu = element<HTMLDialogElement>("game-menu");
   private human: Player = "one";
   private ended = false;
   private instruction = "";
   private errorTimer?: number;
 
   constructor(controls: Controls) {
+    const open = element("open-menu");
+    const hud = element("hud");
+    const masthead = element("masthead");
+    const settings = element("settings");
+    const journal = element("journal");
+    // Reuse the rail's controls and history in the phone sheet.
+    open.addEventListener("click", () => {
+      this.menu.append(masthead, settings, journal);
+      this.menu.showModal();
+      this.menu.scrollTop = 0;
+    });
+    this.menu.addEventListener("close", () => {
+      if (this.menu.open) return;
+      hud.prepend(masthead);
+      hud.append(journal, settings);
+    });
+    this.menu.addEventListener("click", event => {
+      if (event.target !== this.menu) return;
+      const { left, right, top } = this.menu.getBoundingClientRect();
+      if (event.clientY < top || event.clientX < left || event.clientX > right) this.menu.close();
+    });
+    const layout = new ResizeObserver(() => {
+      if (this.menu.open && !open.offsetWidth) this.menu.close();
+    });
+    layout.observe(open);
+    element("close-menu").addEventListener("click", () => this.menu.close());
+    element("reset-view").addEventListener("click", () => this.menu.close());
     element("new-game").addEventListener("click", () => controls.restart(this.human));
+    element("play-again").addEventListener("click", () => controls.restart(this.human));
+    element("retry-ai").addEventListener("click", controls.retryAI);
     this.confirm.addEventListener("click", controls.confirm);
     this.cancel.addEventListener("click", controls.cancel);
     this.side.addEventListener("change", () => {
@@ -89,9 +122,10 @@ export class Hud {
   }
 
   reset(player: Player): void {
+    this.menu.close();
     this.human = player;
     this.side.value = player;
-    element("hud").dataset.side = player;
+    element("settings").dataset.side = player;
     this.history.replaceChildren();
     this.moves.hidden = true;
     element("objective").hidden = false;
@@ -127,13 +161,22 @@ export class Hud {
     this.current.dataset.thinking = String(thinking);
     this.current.dataset.ended = String(ended);
     this.cancel.hidden = !canCancel;
-    const ai = element("ai-status");
-    ai.hidden = model === "model" || model === "loading";
-    ai.textContent = model === "failed" ? "Search unavailable. AI plays random legal moves." :
-      model === "baseline" ? "Baseline AI · model unavailable" : "";
+    const degraded = model === "baseline" || model === "failed";
+    element("model").dataset.degraded = String(degraded);
+    element("retry-ai").hidden = !degraded;
+    element("ai-status").textContent = model === "failed" ? "Search unavailable · random moves" :
+      model === "baseline" ? "Baseline AI · model unavailable" :
+      model === "loading" ? "Loading neural AI…" : "Neural AI ready";
+    const menu = element("open-menu");
+    menu.dataset.degraded = String(degraded);
+    menu.setAttribute("aria-label", degraded ? "Menu · Neural AI unavailable" : "Menu");
+    element("play-again").hidden = !ended;
     element("new-game").textContent = ended ? "Play again" : "New game";
     element("turn").textContent = ended ? "Game over" : thinking ? "AI turn" : "Your turn";
     const { boardHeights, workers, phase } = view.summary;
+    const targets = [...view.targets.values()];
+    const building = targets.includes("build");
+    this.current.dataset.building = String(building);
     const title = element("phase");
     if (ended) {
       title.textContent = !winner ? "Draw" : winner === player ? "You win" : "AI wins";
@@ -151,14 +194,17 @@ export class Hud {
     } else if (view.selected === null) {
       title.textContent = "Select a worker";
       this.instruction = "Choose one of your ringed workers.";
-    } else if ([...view.targets.values()].includes("build")) {
+    } else if (building) {
       title.textContent = "Build a level";
       this.instruction = `Build next to ${square(view.selected)} on a gold tile.`;
     } else {
       title.textContent = "Move a worker";
-      this.instruction = [...view.targets.values()].includes("win") ?
+      this.instruction = targets.includes("win") ?
         "Step onto the gold arrow to win." : `Choose a blue tile next to ${square(view.selected)}.`;
     }
+    const step = phase === "placement" ? "Place" : view.selected === null ? "Select" : building ? "Build" : "Move";
+    this.compactTurn = ended ? title.textContent :
+      thinking ? model === "loading" ? "Loading AI…" : "AI thinking…" : `Your turn · ${step}`;
     this.detail(this.instruction);
   }
 
@@ -176,6 +222,10 @@ export class Hud {
         `${level} · Unavailable`;
     this.detail(`${square(index)} · ${action}`, "preview", armed);
     if (armed) this.cancel.hidden = false;
+    const short = target === "build" ? height === 3 ? "Dome" : `Level ${height + 1}` :
+      target === "place" ? "Place" : target === "win" ? "Win" :
+      target === "select" ? "Select" : target === "move" ? level : "Unavailable";
+    this.compact.textContent = `${square(index)} · ${short}`;
   }
 
   reject(message: string): void {
@@ -185,6 +235,8 @@ export class Hud {
 
   private detail(text: string, kind = "", armed = false): void {
     window.clearTimeout(this.errorTimer);
+    this.compact.textContent = kind === "invalid" ? text : this.compactTurn;
+    this.compact.dataset.invalid = String(kind === "invalid");
     this.status.textContent = text;
     this.status.dataset.invalid = String(kind === "invalid");
     this.status.dataset.preview = String(kind === "preview");
