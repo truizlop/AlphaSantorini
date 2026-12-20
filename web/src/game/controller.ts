@@ -5,6 +5,7 @@ import { BoardScene } from "../ui/scene";
 import type { BoardView, Target } from "../ui/markers";
 import type { Player, Worker as Piece } from "../ui/sceneAssets";
 import { Hud, type ModelState, type Play } from "../ui/hud";
+import type { ReplayTurn } from "../replay/highlights";
 
 type Move = { id: number; worker: Piece; to: number; build: number };
 const cell = ({ row, col }: { row: number; col: number }) => row * BOARD_SIZE + col;
@@ -23,7 +24,7 @@ export class GameController {
   private selected: Piece | null = null;
   private movedTo: number | null = null;
   private armed: number | null = null;
-  private actions: number[] = [];
+  private history: ReplayTurn[] = [];
   private moves: Move[] = [];
   private last = new Map<Player, Play>();
   private ended = false;
@@ -39,6 +40,16 @@ export class GameController {
       confirm: () => { if (this.armed !== null) this.activate(this.armed, false); },
       cancel: () => this.cancel(),
       retryAI: () => this.retryAI(),
+      exportReplay: async (progress, signal) => {
+        const { exportReplay } = await import("../replay/export");
+        signal.throwIfAborted();
+        this.scene.animateWater = false;
+        try {
+          await exportReplay(this.history, this.winner, progress, signal);
+        } finally {
+          this.scene.animateWater = true;
+        }
+      },
     });
     window.addEventListener("online", () => this.retryAI());
     this.startSearchWorker();
@@ -53,14 +64,15 @@ export class GameController {
     this.hud.reset(player);
     if (this.stateHandle) wasm().releaseState(this.stateHandle);
     this.stateHandle = wasm().createGame();
-    this.actions = [];
+    this.history = [];
     this.last.clear();
-    this.refresh(true);
+    this.refresh();
   }
 
-  private refresh(reset = false): void {
+  private refresh(play?: Play & { id: number }, value: number | null = null): void {
     this.selected = this.movedTo = this.armed = null;
     const engine = wasm();
+    const before = this.summary;
     this.summary = engine.getStateSummary(this.stateHandle);
     this.ended = engine.isTerminal(this.stateHandle);
     const winner = this.ended ? engine.winner(this.stateHandle) : 0;
@@ -78,7 +90,15 @@ export class GameController {
         this.moves.push({ id, worker, to: cell(to), build: cell(build) });
       }
     }
-    this.render(reset);
+    if (play) {
+      // Only committed actions enter the film. The engine summaries are
+      // independent snapshots, shared between consecutive turns.
+      this.history.push({
+        ...play, before, after: this.summary, value: this.ended ? winner : value,
+        replies: new Set(this.moves.map(move => cell(move.worker) * BOARD_SIZE ** 2 + move.to)).size,
+      });
+    }
+    this.render(!play);
     if (this.aiThinking) this.think();
   }
 
@@ -203,7 +223,7 @@ export class GameController {
     }
   }
 
-  private applyAction(id: number): void {
+  private applyAction(id: number, value: number | null = null): void {
     const engine = wasm();
     const next = engine.applyAction(this.stateHandle, id);
     if (next < 0) return;
@@ -215,10 +235,9 @@ export class GameController {
     };
     this.last.set(play.player, play);
     this.hud.record(play);
-    this.actions.push(id);
     engine.releaseState(this.stateHandle);
     this.stateHandle = next;
-    this.refresh();
+    this.refresh({ ...play, id }, value);
   }
 
   private retryAI(): void {
@@ -243,8 +262,11 @@ export class GameController {
           this.searchFailed(data.message);
         } else if (this.aiThinking) {
           const id = data.actionId;
-          if (id !== null && wasm().legalActions(this.stateHandle).includes(id)) this.applyAction(id);
-          else this.searchFailed("The search returned no legal move.");
+          if (id !== null && wasm().legalActions(this.stateHandle).includes(id)) {
+            const previous = this.history[this.history.length - 1];
+            if (previous) previous.value = data.before;
+            this.applyAction(id, data.after);
+          } else this.searchFailed("The search returned no legal move.");
         }
       };
       worker.onerror = event => {
@@ -262,7 +284,7 @@ export class GameController {
     }
     const level = difficulty[this.hud.level as keyof typeof difficulty] ?? difficulty.medium;
     this.search.postMessage({
-      actions: this.actions, config: { ...level, explorationConstant: 1.5 },
+      actions: this.history.map(turn => turn.id), config: { ...level, explorationConstant: 1.5 },
     } satisfies SearchRequest);
   }
 

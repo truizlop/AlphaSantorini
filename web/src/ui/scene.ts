@@ -1,12 +1,9 @@
 import * as THREE from "three";
-import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { BOARD_SIZE } from "../game/actions";
-import { createIsland } from "./island";
+import { buildLift, createBoardWorld, hopPawn, placePawn } from "./boardWorld";
 import { Markers, type BoardView } from "./markers";
-import { surfaceTexture } from "./materials";
 import { Orbit } from "./orbit";
-import { createPawn, LEVEL_HEIGHT, position, support, Towers, WIDTH, workerKey } from "./sceneAssets";
-import { createSea, WATER_Y } from "./sea";
+import { LEVEL_HEIGHT, position, support, Towers, WIDTH, workerKey } from "./sceneAssets";
 
 interface BoardInput {
   activate: (index: number, touch: boolean) => void;
@@ -18,19 +15,15 @@ type Animation = { start: number; duration: number; draw: (t: number) => void };
 type Hit = { box: THREE.Box3; index: number };
 
 export class BoardScene {
-  private scene = new THREE.Scene();
   private renderer = new THREE.WebGLRenderer({ antialias: true });
+  private world = createBoardWorld(this.renderer);
   private orbit: Orbit;
-  private sun = new THREE.DirectionalLight(0xffedcd, 2.85);
   private reduced = matchMedia("(prefers-reduced-motion: reduce)");
   private mobile = matchMedia("(pointer: coarse)");
   private markers = new Markers();
-  private pawns = new Map<string, THREE.Mesh>();
   private ghost = new THREE.Mesh(undefined, new THREE.MeshStandardMaterial({
     transparent: true, opacity: 0.59, vertexColors: true, roughness: 0.73,
   }));
-  private sea: ReturnType<typeof createSea>;
-  private boat: THREE.Mesh;
   private towers!: Towers;
   private view?: BoardView;
   private animations: Animation[] = [];
@@ -45,18 +38,11 @@ export class BoardScene {
   private density = window.devicePixelRatio;
   private lowPower = false;
   private dirty = true;
+  animateWater = true;
   readonly ready: Promise<void>;
 
   constructor(private container: HTMLElement, private input: BoardInput) {
     const { renderer } = this;
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.autoUpdate = false;
-    renderer.shadowMap.type = THREE.PCFShadowMap;
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 0.96;
-    renderer.setClearColor(0x196588);
-
     const canvas = renderer.domElement;
     canvas.tabIndex = 0;
     canvas.setAttribute("role", "application");
@@ -66,62 +52,29 @@ export class BoardScene {
       const index = this.pick(x, y, touch);
       if (index !== null) this.input.activate(index, touch);
     });
-    this.lighting();
-    const stucco = surfaceTexture();
-    const { land, shore, boat } = createIsland(stucco);
-    this.boat = boat;
-    this.sea = createSea(shore);
-    this.scene.add(this.sea, land, this.markers);
-    for (const player of ["one", "two"] as const) {
-      for (const id of ["one", "two"] as const) {
-        const pawn = createPawn(player, id);
-        this.pawns.set(pawn.name, pawn);
-        this.scene.add(pawn);
-      }
-    }
     this.ghost.visible = false;
     this.ghost.renderOrder = 5;
-    this.scene.add(this.ghost);
+    this.world.scene.add(this.markers, this.ghost);
     this.bindControls(canvas);
     this.resize();
-    this.ready = this.prepare(stucco);
+    this.ready = this.prepare();
   }
 
-  private async prepare(stucco: THREE.Texture): Promise<void> {
-    this.towers = await Towers.create(stucco);
-    this.scene.add(this.towers);
-    await this.renderer.compileAsync(this.scene, this.orbit.camera);
+  private async prepare(): Promise<void> {
+    const { scene, pawns } = this.world;
+    this.towers = await this.world.towers;
+    await this.renderer.compileAsync(scene, this.orbit.camera);
     // Upload the meshes once behind the loading screen, including the
     // workers and all four pieces that would otherwise first appear on tap.
-    this.pawns.forEach(pawn => { pawn.visible = true; });
+    pawns.forEach(pawn => { pawn.visible = true; });
     this.towers.previews.forEach(mesh => { mesh.visible = true; });
     this.renderer.shadowMap.needsUpdate = true;
-    this.renderer.render(this.scene, this.orbit.camera);
+    this.renderer.render(scene, this.orbit.camera);
     this.towers.preview(null);
-    this.pawns.forEach(pawn => { pawn.visible = false; });
+    pawns.forEach(pawn => { pawn.visible = false; });
     this.renderer.shadowMap.needsUpdate = true;
-    this.renderer.render(this.scene, this.orbit.camera);
+    this.renderer.render(scene, this.orbit.camera);
     this.renderer.setAnimationLoop(this.frame);
-  }
-
-  private lighting(): void {
-    const pmrem = new THREE.PMREMGenerator(this.renderer);
-    const room = new RoomEnvironment();
-    this.scene.environment = pmrem.fromScene(room, 0.03).texture;
-    this.scene.environmentIntensity = 0.21;
-    room.dispose();
-    pmrem.dispose();
-    const sky = new THREE.HemisphereLight(0xd8efff, 0xffc895, 0.95);
-    const bounce = new THREE.DirectionalLight(0x9acfef, 0.55);
-    bounce.position.set(1, 3, -6);
-    this.sun.position.set(-6.3, 8.2, 3.1);
-    this.sun.castShadow = true;
-    const shadow = this.sun.shadow;
-    shadow.bias = -0.00014;
-    shadow.normalBias = 0.009;
-    Object.assign(shadow.camera, { left: -4.7, right: 4.7, top: 4.8, bottom: -4.8, near: 3, far: 18 });
-    shadow.camera.updateProjectionMatrix();
-    this.scene.add(this.sun, sky, bounce);
   }
 
   private bindControls(canvas: HTMLCanvasElement): void {
@@ -162,7 +115,7 @@ export class BoardScene {
     this.lowPower = this.mobile.matches || width < 600 || this.density > 2;
     const dpr = Math.min(this.density, this.lowPower ? 2 : 1.75,
       Math.sqrt((this.lowPower ? 1550000 : 2800000) / (width * height)));
-    const shadow = this.sun.shadow;
+    const shadow = this.world.sun.shadow;
     const resolution = this.lowPower ? 1024 : 2048;
     const previous = this.viewport;
     if (previous.width === width && previous.height === height && previous.dpr === dpr &&
@@ -180,7 +133,7 @@ export class BoardScene {
     this.renderer.setDrawingBufferSize(width, height, dpr);
     // A resize clears the WebGL drawing buffer. Repaint in the same frame,
     // preserving the current interpolation, selection and user camera offsets.
-    this.renderer.render(this.scene, this.orbit.camera);
+    this.renderer.render(this.world.scene, this.orbit.camera);
     this.dirty = true;
   };
 
@@ -294,7 +247,7 @@ export class BoardScene {
     this.towers.preview(mark === "build" ? index : null);
     this.ghost.visible = false;
     if (index !== null && (mark === "place" || mark === "move" || mark === "win")) {
-      const pawn = [...this.pawns.values()].find(mesh =>
+      const pawn = [...this.world.pawns.values()].find(mesh =>
         mark === "place" ? !mesh.visible && mesh.name.startsWith(summary.turn) : mesh.userData.index === this.view!.selected);
       if (pawn) {
         this.ghost.geometry = pawn.geometry;
@@ -328,7 +281,7 @@ export class BoardScene {
     const { boardHeights, workers } = view.summary;
     this.towers.update(boardHeights);
     let hop = false;
-    this.pawns.forEach((mesh, key) => {
+    this.world.pawns.forEach((mesh, key) => {
       const worker = workers.find(w => workerKey(w) === key);
       const wasVisible = mesh.visible;
       mesh.visible = !!worker;
@@ -336,19 +289,11 @@ export class BoardScene {
       const index = worker.row * BOARD_SIZE + worker.col;
       const end = position(index, boardHeights[index]);
       if (previous && !wasVisible) {
-        this.animate(0, 190, t => {
-          mesh.position.copy(end);
-          mesh.position.y += (1 - t) ** 2 * 0.54;
-          mesh.scale.setScalar(1 - 0.3 * (1 - t) ** 2);
-        });
+        this.animate(0, 190, t => placePawn(mesh, end, t));
       } else if (previous && mesh.userData.index !== index) {
         hop = true;
         const start = mesh.position.clone();
-        const rise = Math.abs(start.y - end.y);
-        this.animate(0, 240, t => {
-          mesh.position.lerpVectors(start, end, t * t * (3 - 2 * t));
-          mesh.position.y = THREE.MathUtils.lerp(start.y, end.y, t) + 4 * t * (1 - t) * (0.25 + 0.48 * rise);
-        });
+        this.animate(0, 240, t => hopPawn(mesh, start, end, t));
       } else {
         mesh.position.copy(end);
       }
@@ -357,12 +302,7 @@ export class BoardScene {
     if (previous && previous.summary.boardHeights !== boardHeights) {
       const built = boardHeights.findIndex((height, i) => height > previous.summary.boardHeights[i]);
       if (built !== -1) {
-        this.animate(hop ? 165 : 0, 206, t => {
-          const lift = t < 0 ? -4 : t < 0.76
-            ? 0.47 * (1 - (t / 0.76) ** 2)
-            : 0.032 * Math.sin((t - 0.76) / 0.24 * Math.PI);
-          this.towers.drop(built, lift);
-        });
+        this.animate(hop ? 165 : 0, 206, t => this.towers.drop(built, buildLift(t)));
       }
     }
     if (view.winner !== null && !this.reduced.matches) {
@@ -406,7 +346,7 @@ export class BoardScene {
     const elapsed = now - this.previousFrame;
     const moving = this.orbit.step(Math.min(elapsed, 50), this.reduced.matches);
     if (!moving && !this.dirty && !this.animations.length) {
-      if (this.reduced.matches) return;
+      if (this.reduced.matches || !this.animateWater) return;
       if (this.lowPower) {
         // Keep a steady 30 Hz clock for the water. Restarting the timer at
         // each late RAF would skip every third frame on a jittery 60 Hz panel.
@@ -429,12 +369,7 @@ export class BoardScene {
       });
       this.renderer.shadowMap.needsUpdate = true;
     }
-    if (!this.reduced.matches) {
-      const t = now * 0.001;
-      this.sea.material.uniforms.time.value = t;
-      this.boat.position.y = WATER_Y + Math.sin(t * 1.28) * 0.011;
-      this.boat.rotation.z = Math.sin(t * 1.55) * 0.036;
-    }
-    this.renderer.render(this.scene, this.orbit.camera);
+    if (!this.reduced.matches && this.animateWater) this.world.water(now * 0.001);
+    this.renderer.render(this.world.scene, this.orbit.camera);
   };
 }

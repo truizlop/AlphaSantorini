@@ -7,6 +7,8 @@
     "dev": "vite",
     "icons": "node scripts/render-icons.mjs",
     "guide": "node scripts/render-guide.mjs",
+    "promo:footage": "node scripts/record-promo.mjs",
+    "promo": "node scripts/render-promo.mjs",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test:ui": "npm run build && node --test tests/board.mjs"
@@ -14,6 +16,7 @@
   "dependencies": {
     "@fontsource-variable/dm-sans": "^5.3.1",
     "@fontsource-variable/newsreader": "^5.3.1",
+    "mp4-muxer": "^5.2.2",
     "onnxruntime-node": "^1.24.2",
     "onnxruntime-web": "1.23.2",
     "santoriniwasm": "file:public/wasm",

@@ -26,6 +26,35 @@
     <main id="app" inert>
       <section id="scene" aria-label="Game board"></section>
 
+      <section id="result" aria-labelledby="result-title" hidden>
+        <button id="close-result" class="close" aria-label="View the board">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+        <svg id="result-crest" viewBox="0 0 120 84" aria-hidden="true"></svg>
+        <p id="result-kicker"></p>
+        <h2 id="result-title"></h2>
+        <p id="result-reason"></p>
+        <dl id="result-stats">
+          <div><dt>Turns</dt><dd id="stat-turns"></dd></div>
+          <div><dt>Levels built</dt><dd id="stat-levels"></dd></div>
+          <div><dt>Domes</dt><dd id="stat-domes"></dd></div>
+        </dl>
+        <div class="result-actions">
+          <button id="export-replay" class="primary">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="13" height="14" rx="2.5"/><path d="m16 10 5-3v10l-5-3"/></svg>
+            Export replay
+          </button>
+          <button id="result-again" class="ghost">Play again</button>
+        </div>
+        <div id="replay-progress" hidden>
+          <div class="bar"><span></span></div>
+          <div class="progress-line">
+            <span id="replay-label" role="status"></span>
+            <button id="cancel-replay" class="link">Cancel</button>
+          </div>
+        </div>
+      </section>
+
       <aside id="hud" aria-label="Game controls">
         <header id="masthead">
           <h1 class="wordmark">Santorini</h1>
@@ -44,6 +73,7 @@
             <span id="status"></span>
             <button id="confirm-move" hidden>Confirm</button>
           </div>
+          <button id="open-result" class="link" hidden>Result</button>
           <button id="play-again" class="primary" hidden>Play again</button>
           <button id="open-menu" aria-haspopup="dialog" aria-controls="game-menu">Menu</button>
         </section>

@@ -1,6 +1,6 @@
 import { decodeAction, destination } from "../game/actions";
 import { wasm, StateSummary } from "../engine/wasmBridge";
-import { evaluate } from "./onnx";
+import { evaluate, isModelReady } from "./onnx";
 
 export type MCTSConfig = {
   iterations: number;
@@ -203,11 +203,13 @@ export async function selectAction(
   actionId: number | null;
   distribution: Array<{ actionId: number; weight: number }>;
   rootValue: number;
+  actionValue: number;
 }> {
   const root = new Node(rootHandle, 0, null, null, false);
   const rootEval = await evaluateState(rootHandle);
   const rootChildren = buildChildren(rootHandle, rootEval.policy);
   root.expand(rootChildren);
+  const evaluations = new Map<number, number>();
 
   for (let i = 0; i < config.iterations; i += 1) {
     let node: Node = root;
@@ -230,13 +232,20 @@ export async function selectAction(
       value = evaluation.value;
     }
 
+    // Keep the network's direct child evaluations for the replay. Only
+    // root moves can actually be chosen, regardless of search depth.
+    if (node.parent === root) evaluations.set(node.actionId!, value);
     node.backpropagate(value);
   }
 
   const distribution = temperatureDistribution(root, config.temperature);
   const actionId = sampleAction(distribution);
+  // Without weights, terminal branches still inform the search averages.
+  const rootValue = isModelReady() ? rootEval.value : root.meanValue;
+  const actionValue = isModelReady() ? evaluations.get(actionId!) :
+    root.children.find(child => child.actionId === actionId)?.meanValue;
   root.dispose();
-  return { actionId, distribution, rootValue: rootEval.value };
+  return { actionId, distribution, rootValue, actionValue: actionValue ?? 0 };
 }
 
 export function actionDestination(

@@ -5,7 +5,7 @@ import { isModelReady, loadModel } from "../ai/onnx";
 export type SearchRequest = { actions: number[]; config: MCTSConfig };
 export type SearchReply =
   | { type: "ready"; model: boolean }
-  | { type: "result"; actionId: number | null }
+  | { type: "result"; actionId: number | null; before: number; after: number }
   | { type: "failed"; message: string };
 
 function send(reply: SearchReply): void {
@@ -44,7 +44,13 @@ self.onmessage = async ({ data }: MessageEvent<SearchRequest>) => {
       }
       const result = await selectAction(handle, data.config);
       console.debug("AI search", result.rootValue, result.distribution);
-      send({ type: "result", actionId: result.actionId });
+      // The root follows the human's turn. The chosen child follows the
+      // AI's. Convert both side-to-move values to Blue's perspective.
+      const sign = engine.getStateSummary(handle).turn === "one" ? 1 : -1;
+      send({
+        type: "result", actionId: result.actionId,
+        before: sign * result.rootValue, after: -sign * result.actionValue,
+      });
     } finally {
       engine.releaseState(handle);
     }

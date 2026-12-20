@@ -31,7 +31,41 @@ interface Controls {
   cancel: () => void;
   confirm: () => void;
   retryAI: () => void;
+  exportReplay: (progress: (fraction: number, label: string) => void, signal: AbortSignal) => Promise<void>;
 }
+
+// A laurel around a three-level tower: leaves are placed along two arcs so
+// the crest stays crisp at any size and can draw itself in leaf by leaf.
+function drawCrest(svg: SVGElement): void {
+  const left: string[] = [];
+  const stem: string[] = [];
+  const leaves = 7;
+  // Left branch from the bottom up; the right one mirrors it.
+  for (let i = 0; i <= leaves; i++) {
+    const a = (212 - i * 15.5) * Math.PI / 180;
+    const x = 60 + Math.cos(a) * 46;
+    const y = 50 - Math.sin(a) * 36;
+    stem.push(`${x.toFixed(1)},${y.toFixed(1)}`);
+    const along = Math.atan2(46 * Math.sin(a), -(36 * Math.cos(a))) * 180 / Math.PI;
+    const size = 1 - i * 0.045;
+    const delay = i * 60 + 120;
+    const pair = i === leaves ? [0] : [-34, 30];
+    for (const spread of pair) {
+      left.push(`<ellipse class="leaf" cx="0" cy="${(-6.4 * size).toFixed(2)}" rx="${(2.9 * size).toFixed(2)}" ` +
+        `ry="${(6.6 * size).toFixed(2)}" style="--d:${delay}ms" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) ` +
+        `rotate(${(along + spread).toFixed(1)})"/>`);
+    }
+  }
+  const branch = `<polyline class="stem" points="${stem.join(" ")}"/>${left.join("")}`;
+  svg.innerHTML = `<g>${branch}</g><g transform="translate(120 0) scale(-1 1)">${branch}</g>` +
+    // Tower: three tiers and the winner standing on top.
+    `<g class="tower"><rect x="45" y="60" width="30" height="10" rx="1.5"/>` +
+    `<rect x="48.5" y="50" width="23" height="10" rx="1.5"/><rect x="52" y="40" width="16" height="10" rx="1.5"/></g>` +
+    `<circle class="winner" cx="60" cy="33" r="5.2"/>`;
+}
+
+const sideName = (player: Player) => player === "one" ? "Blue" : "Coral";
+
 
 const element = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -99,6 +133,11 @@ export class Hud {
   private ended = false;
   private instruction = "";
   private errorTimer?: number;
+  private result = element("result");
+  private resultTimer?: number;
+  private resultShown = false;
+  private exporting?: AbortController;
+  private stats = { turns: 0, levels: 0, domes: 0 };
 
   constructor(controls: Controls) {
     const open = element("open-menu");
@@ -158,8 +197,93 @@ export class Hud {
       list.scrollTop = 0;
     });
     window.addEventListener("keydown", event => {
-      if (event.key === "Escape" && !document.querySelector("dialog[open]")) controls.cancel();
+      if (event.key === "Escape" && !document.querySelector("dialog[open]")) {
+        if (!this.result.hidden && !this.exporting) this.closeResult();
+        else controls.cancel();
+      }
     });
+
+    drawCrest(element("result-crest") as unknown as SVGElement);
+    element("close-result").addEventListener("click", () => this.closeResult());
+    element("open-result").addEventListener("click", () => this.openResult());
+    element("result-again").addEventListener("click", () => controls.restart(this.human));
+    const exportButton = element<HTMLButtonElement>("export-replay");
+    exportButton.hidden = !controls.exportReplay;
+    exportButton.addEventListener("click", () => this.exportReplay(controls));
+    element("cancel-replay").addEventListener("click", () => this.exporting?.abort());
+  }
+
+  private async exportReplay(controls: Controls): Promise<void> {
+    if (!controls.exportReplay || this.exporting) return;
+    const job = this.exporting = new AbortController();
+    const panel = element("replay-progress");
+    const bar = panel.querySelector<HTMLElement>(".bar span")!;
+    const label = element("replay-label");
+    const cancel = element("cancel-replay");
+    this.result.dataset.exporting = "true";
+    panel.hidden = false;
+    cancel.hidden = false;
+    const report = (fraction: number, text: string) => {
+      bar.style.transform = `scaleX(${Math.min(1, Math.max(0, fraction))})`;
+      label.textContent = text;
+    };
+    report(0, "Directing the replay…");
+    try {
+      await controls.exportReplay(report, job.signal);
+      report(1, "Replay ready");
+    } catch (error) {
+      const aborted = (error as Error)?.name === "AbortError";
+      report(0, aborted ? "Export canceled" : "Couldn’t export the replay. Try again.");
+      if (!aborted) console.error(error);
+    } finally {
+      this.exporting = undefined;
+      cancel.hidden = true;
+      this.result.dataset.exporting = "false";
+    }
+  }
+
+  private openResult(): void {
+    window.clearTimeout(this.resultTimer);
+    this.result.hidden = false;
+    element("open-result").hidden = true;
+    // Restart the entrance so the crest draws in again.
+    this.result.classList.remove("enter");
+    void this.result.offsetWidth;
+    this.result.classList.add("enter");
+  }
+
+  private closeResult(): void {
+    if (this.exporting) return;
+    this.result.hidden = true;
+    element("open-result").hidden = !this.ended;
+  }
+
+  private hideResult(): void {
+    window.clearTimeout(this.resultTimer);
+    this.exporting?.abort();
+    this.resultShown = false;
+    this.result.hidden = true;
+    element("open-result").hidden = true;
+    element("replay-progress").hidden = true;
+  }
+
+  private fillResult(view: BoardView, player: Player, winner: Player | null): void {
+    const { boardHeights } = view.summary;
+    const top = view.winner;
+    const climbed = top !== null && boardHeights[top] === 3;
+    const won = winner === player;
+    this.result.dataset.player = winner ?? "none";
+    this.result.dataset.outcome = !winner ? "draw" : won ? "win" : "loss";
+    element("result-title").textContent = !winner ? "Draw" : won ? "Victory" : "Defeat";
+    element("result-kicker").textContent = !winner ? "Game over" :
+      `${sideName(winner)} wins · ${this.stats.turns} turns`;
+    element("result-reason").textContent = !winner ? "Neither side can move." :
+      climbed ? `${won ? "You" : "The AI"} reached level 3 at ${square(top!)}.` :
+        won ? "The AI has no legal move left." : "Your workers have no legal move left.";
+    element("stat-turns").textContent = String(this.stats.turns);
+    element("stat-levels").textContent = String(this.stats.levels);
+    element("stat-domes").textContent = String(this.stats.domes);
+    element("replay-progress").hidden = true;
   }
 
   get level(): string {
@@ -172,11 +296,18 @@ export class Hud {
     this.side.value = player;
     element("settings").dataset.side = player;
     this.history.replaceChildren();
+    this.stats = { turns: 0, levels: 0, domes: 0 };
+    this.hideResult();
     this.moves.hidden = true;
     element("objective").hidden = false;
   }
 
   record(play: Play): void {
+    if (play.from !== null) this.stats.turns++;
+    if (play.build !== null) {
+      if (play.height === 4) this.stats.domes++;
+      else this.stats.levels++;
+    }
     this.moves.hidden = false;
     element("objective").hidden = true;
     const row = document.createElement("li");
@@ -201,6 +332,15 @@ export class Hud {
   }
 
   show({ view, player, thinking, model, winner, ended, canCancel }: Turn): void {
+    if (ended && !this.resultShown) {
+      this.resultShown = true;
+      this.fillResult(view, player, winner);
+      // Let the camera settle on the winner before the card arrives.
+      const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      this.resultTimer = window.setTimeout(() => this.openResult(), calm ? 0 : 1150);
+    } else if (!ended && this.resultShown) {
+      this.hideResult();
+    }
     this.ended = ended;
     this.current.dataset.player = winner ?? view.summary.turn;
     this.current.dataset.thinking = String(thinking);

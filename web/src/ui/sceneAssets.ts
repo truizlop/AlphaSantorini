@@ -202,10 +202,11 @@ export class Towers extends THREE.Group {
     });
   }
 
-  private place(object: THREE.Object3D, index: number, level: number, lift: number): void {
+  private place(object: THREE.Object3D, index: number, level: number, lift: number, scale = 1): void {
     const x = index % BOARD_SIZE - 2;
     const z = Math.floor(index / BOARD_SIZE) - 2;
     object.position.set(x, support(level) + lift, z);
+    object.scale.setScalar(scale);
     object.rotation.y = Math.abs(x) > Math.abs(z) && x > 0 ? Math.PI / 2 : 0;
     object.updateMatrix();
   }
@@ -224,12 +225,12 @@ export class Towers extends THREE.Group {
     });
   }
 
-  drop(index: number, lift: number): void {
+  drop(index: number, lift: number, scale = 1): void {
     const level = this.heights[index] - 1;
     const batch = this.batches[level];
     let slot = 0;
     for (let i = 0; i < index; i++) if (this.heights[i] > level) slot++;
-    this.place(this.transform, index, level, lift);
+    this.place(this.transform, index, level, lift, scale);
     batch.setMatrixAt(slot, this.transform.matrix);
     batch.instanceMatrix.needsUpdate = true;
   }

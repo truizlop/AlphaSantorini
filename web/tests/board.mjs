@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { statSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { test } from "node:test";
 import { webkit } from "playwright";
 import { preview } from "vite";
@@ -373,5 +373,70 @@ test("the installed subpath plays with the preview server stopped", { timeout: 1
   await waitForReply(6);
   assert.equal(await history.nth(1).textContent(), `C3 → ${move}`);
   assert.equal(await page.locator("#history .build").nth(1).textContent(), "C3 · Level 1");
+  assert.deepEqual(errors, []);
+});
+
+// Inspect the exported track itself without making ffmpeg a test dependency.
+function box(data, type) {
+  for (let offset = 0; offset + 8 <= data.length;) {
+    const size = data.readUInt32BE(offset);
+    assert.ok(size >= 8 && offset + size <= data.length, "invalid MP4 box size");
+    if (data.toString("ascii", offset + 4, offset + 8) === type) {
+      return data.subarray(offset + 8, offset + size);
+    }
+    offset += size;
+  }
+  assert.fail(`Missing ${type} box`);
+}
+
+test("a finished game can cancel and export a portrait H.264 replay offline", { timeout: 180000 }, async t => {
+  const { page, errors, choose, disconnect, history, board } = await openGame(t, "/AlphaSantorini/");
+  await page.waitForFunction(() => navigator.serviceWorker.controller?.state === "activated");
+  await page.addInitScript(() => {
+    // Script only the opponent. The Swift engine still validates and
+    // applies both sides' actions, including a defensive dome at C3.
+    const replies = [8, 9, 46, 67, 46, 67, 76, 60, 53, 60, 53];
+    window.Worker = class {
+      constructor() {
+        queueMicrotask(() => this.onmessage({ data: { type: "ready", model: true } }));
+      }
+      postMessage({ actions }) {
+        const actionId = replies[(actions.length - 1) / 2];
+        queueMicrotask(() => this.onmessage({ data: { type: "result", actionId, before: 0, after: 0 } }));
+      }
+    };
+    Object.defineProperty(navigator, "canShare", { value: () => false });
+  });
+  await disconnect();
+  await page.reload();
+  await page.locator("#loading-overlay").waitFor({ state: "detached" });
+  for (const turn of [
+    "C3", "A2", "C3 C2 C3", "C2 C3 C2", "C3 C2 C3", "C2 C3 C2", "C3 C2 C3",
+    "C2 B2 B3", "B2 B3 B2", "B3 C2 B3", "C2 B3 C2", "B3 C2",
+  ]) {
+    for (const tile of turn.split(" ")) await choose(tile);
+  }
+  assert.equal(await history.count(), 23);
+  const button = page.locator("#export-replay");
+  await button.waitFor({ state: "visible" });
+  assert.equal(await page.locator("#stat-turns").innerText(), "19");
+  assert.equal(await page.locator("#stat-domes").innerText(), "1");
+  await button.tap();
+  await page.locator("#replay-label").filter({ hasText: "Rendering" }).waitFor();
+  await page.locator("#cancel-replay").tap();
+  await page.getByText("Export canceled").waitFor();
+  const [download] = await Promise.all([page.waitForEvent("download", { timeout: 120000 }), button.tap()]);
+  assert.match(download.suggestedFilename(), /^alphasantorini-replay-\d{8}\.mp4$/);
+  const file = readFileSync(await download.path());
+  const media = box(box(box(file, "moov"), "trak"), "mdia");
+  const mdhd = box(media, "mdhd");
+  const seconds = mdhd.readUInt32BE(16) / mdhd.readUInt32BE(12);
+  assert.ok(seconds >= 15 && seconds <= 30, `duration: ${seconds}s`);
+  const samples = box(box(media, "minf"), "stbl");
+  const avc = box(box(samples, "stsd").subarray(8), "avc1");
+  assert.deepEqual([avc.readUInt16BE(24), avc.readUInt16BE(26)], [1080, 1920]);
+  assert.equal(box(samples, "stsz").readUInt32BE(8), Math.round(seconds * 30));
+  assert.ok(box(file, "mdat").length > 100_000);
+  assert.equal(await board.evaluate(canvas => canvas.getContext("webgl2").isContextLost()), false);
   assert.deepEqual(errors, []);
 });
