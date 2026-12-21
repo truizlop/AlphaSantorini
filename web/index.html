@@ -19,51 +19,61 @@
   <body>
     <div id="loading-overlay" role="status">
       <div class="wordmark">Santorini</div>
-      <p id="loading-stage">Preparing the island…</p>
-      <button id="retry" hidden>Try again</button>
+      <p id="loading-stage" data-i18n="preparing"></p>
+      <button id="retry" hidden data-i18n="retry"></button>
     </div>
 
     <main id="app" inert>
-      <section id="scene" aria-label="Game board"></section>
+      <section id="scene" data-i18n-aria-label="board"></section>
+
+      <div id="install-pill" hidden>
+        <button id="install-app">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4.5"/><path d="M12 8v8M8 12h8"/></svg>
+          <span id="install-label"></span>
+        </button>
+        <button id="install-dismiss" aria-label="">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg>
+        </button>
+      </div>
 
 
-      <aside id="hud" aria-label="Game controls">
+      <aside id="hud" data-i18n-aria-label="controls">
         <header id="masthead">
           <h1 class="wordmark">Santorini</h1>
-          <button id="open-rules" class="link" aria-haspopup="dialog">How to play</button>
-          <button id="close-menu" class="link">Done</button>
+          <button id="open-rules" class="link" aria-haspopup="dialog" data-i18n="howToPlay"></button>
+          <button id="close-menu" class="link" data-i18n="done"></button>
         </header>
 
-        <section id="current" aria-label="Current turn" aria-live="polite" aria-atomic="true">
+        <section id="current" data-i18n-aria-label="currentTurn" aria-live="polite" aria-atomic="true">
           <span id="compact-turn"></span>
           <div class="turn-line">
             <span id="turn"></span>
-            <button id="cancel-move" class="link" hidden>Cancel</button>
+            <button id="cancel-move" class="link" hidden data-i18n="cancel"></button>
           </div>
           <h2 id="phase"></h2>
           <div class="detail">
             <span id="status"></span>
-            <button id="confirm-move" hidden>Confirm</button>
+            <button id="confirm-move" hidden data-i18n="confirm"></button>
           </div>
-          <button id="open-result" class="link" hidden>Result</button>
-          <button id="play-again" class="primary" hidden>Play again</button>
-          <button id="open-menu" aria-haspopup="dialog" aria-controls="game-menu">Menu</button>
+          <button id="open-result" class="link" hidden data-i18n="result"></button>
+          <button id="play-again" class="primary" hidden data-i18n="playAgain"></button>
+          <button id="open-menu" aria-haspopup="dialog" aria-controls="game-menu" data-i18n="menu"></button>
         </section>
 
-        <section id="journal" aria-label="Match record">
+        <section id="journal" data-i18n-aria-label="matchRecord">
           <figure id="objective">
             <img src="./assets/summit.svg" alt="" width="306" height="160" />
             <figcaption>
-              <strong>Step onto level 3 to win.</strong>
-              <span>A dome closes a tower to both players.</span>
+              <strong data-i18n="objective"></strong>
+              <span data-i18n="domeRule"></span>
             </figcaption>
           </figure>
           <div id="moves" hidden>
             <div class="history-heading">
-              <h2>Move history</h2>
-              <button id="open-history" class="link" aria-haspopup="dialog">View all</button>
+              <h2 data-i18n="history"></h2>
+              <button id="open-history" class="link" aria-haspopup="dialog" data-i18n="viewAll"></button>
             </div>
-            <div id="move-list" tabindex="0" role="region" aria-label="Moves, most recent first">
+            <div id="move-list" tabindex="0" role="region" data-i18n-aria-label="recentFirst">
               <ol id="history" reversed></ol>
             </div>
           </div>
@@ -72,51 +82,55 @@
         <div id="settings">
           <div class="options">
             <label>
-              <span>Play as</span>
+              <span data-i18n="playAs"></span>
               <span class="select side">
                 <select id="side">
-                  <option value="one">Blue · 1st</option>
-                  <option value="two">Coral · 2nd</option>
+                  <option value="one" data-i18n="blueFirst"></option>
+                  <option value="two" data-i18n="coralSecond"></option>
                 </select>
               </span>
             </label>
             <label>
-              <span>AI difficulty</span>
+              <span data-i18n="difficulty"></span>
               <span class="select">
-                <select id="difficulty">
-                  <option value="easy">Easy</option>
-                  <option value="medium" selected>Medium</option>
-                  <option value="hard">Hard</option>
-                  <option value="extreme">Extreme</option>
+                <select id="difficulty" data-i18n-aria-label="aiDifficulty">
+                  <option value="easy" data-i18n="easy"></option>
+                  <option value="medium" selected data-i18n="medium"></option>
+                  <option value="hard" data-i18n="hard"></option>
+                  <option value="extreme" data-i18n="extreme"></option>
                 </select>
               </span>
             </label>
           </div>
           <div id="model">
             <span id="ai-status" role="status"></span>
-            <button id="retry-ai" class="link" hidden>Retry AI</button>
+            <button id="retry-ai" class="link" hidden data-i18n="retryAI"></button>
           </div>
+          <button id="menu-install" class="install-row" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4.5"/><path d="M12 8v8M8 12h8"/></svg>
+            <span id="menu-install-label"></span>
+          </button>
           <div class="actions">
-            <div class="camera-tools" role="group" aria-label="Board view">
-              <button id="zoom-out" aria-label="Zoom out" title="Zoom out (−)">
+            <div class="camera-tools" role="group" data-i18n-aria-label="boardView">
+              <button id="zoom-out" data-i18n-aria-label="zoomOut" data-i18n-title="zoomOutTitle">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>
               </button>
-              <button id="zoom-in" aria-label="Zoom in" title="Zoom in (+)">
+              <button id="zoom-in" data-i18n-aria-label="zoomIn" data-i18n-title="zoomInTitle">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>
               </button>
-              <button id="reset-view" title="Reset view (R)" aria-label="Reset view">
+              <button id="reset-view" data-i18n-title="resetViewTitle" data-i18n-aria-label="resetView">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v6h6M4 11a8 8 0 1 1 2.4 6.8"/></svg>
-                <span>Reset view</span>
+                <span data-i18n="resetView"></span>
               </button>
             </div>
-            <button id="new-game" class="primary">New game</button>
+            <button id="new-game" class="primary" data-i18n="newGame"></button>
           </div>
         </div>
       </aside>
     </main>
 
     <dialog id="result" aria-labelledby="result-title" aria-describedby="result-reason" tabindex="-1">
-      <button id="close-result" class="close" aria-label="View the board">
+      <button id="close-result" class="close" data-i18n-aria-label="viewBoard">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
       </button>
       <div class="result-hero">
@@ -128,92 +142,104 @@
         <h2 id="result-title"></h2>
         <p id="result-reason"></p>
         <dl id="result-stats">
-          <div><dt>Turns</dt><dd id="stat-turns"></dd></div>
-          <div><dt>Levels built</dt><dd id="stat-levels"></dd></div>
-          <div><dt>Domes</dt><dd id="stat-domes"></dd></div>
+          <div><dt data-i18n="turns"></dt><dd id="stat-turns"></dd></div>
+          <div><dt data-i18n="levelsBuilt"></dt><dd id="stat-levels"></dd></div>
+          <div><dt data-i18n="domes"></dt><dd id="stat-domes"></dd></div>
         </dl>
         <div class="result-actions">
           <button id="export-replay" class="primary">
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="13" height="14" rx="2.5"/><path d="m16 10 5-3v10l-5-3"/></svg>
-            Export replay
+            <span data-i18n="exportReplay"></span>
           </button>
-          <button id="result-again" class="ghost">Play again</button>
+          <button id="result-again" class="ghost" data-i18n="playAgain"></button>
         </div>
         <div id="replay-progress" hidden>
           <div class="bar"><span></span></div>
           <div class="progress-line">
             <span id="replay-label" role="status"></span>
-            <button id="cancel-replay" class="link">Cancel</button>
+            <button id="cancel-replay" class="link" data-i18n="cancel"></button>
           </div>
         </div>
       </div>
     </dialog>
-    <dialog id="game-menu" aria-label="Game menu" autofocus></dialog>
+    <dialog id="install-dialog" aria-labelledby="install-title">
+      <header>
+        <h2 id="install-title"></h2>
+        <form method="dialog"><button class="link" id="install-close"></button></form>
+      </header>
+      <div class="install-hero">
+        <img src="./icons/icon-192.png" width="72" height="72" alt="" />
+        <p id="install-lead"></p>
+      </div>
+      <ol id="install-steps"></ol>
+      <p id="install-note"></p>
+    </dialog>
+    <dialog id="game-menu" data-i18n-aria-label="gameMenu" autofocus></dialog>
     <dialog id="rules-dialog" aria-labelledby="rules-title" autofocus>
       <header>
-        <h2 id="rules-title">How to play</h2>
-        <form method="dialog"><button class="link">Close</button></form>
+        <h2 id="rules-title" data-i18n="howToPlay"></h2>
+        <form method="dialog"><button class="link" data-i18n="close"></button></form>
       </header>
       <div id="rule-steps" aria-live="polite" aria-atomic="true">
         <figure>
           <img src="./assets/guide/place.webp" width="900" height="540" draggable="false"
-            alt="Two blue workers and two coral workers, each on a separate grass tile." />
+            data-i18n-alt="placeAlt" />
           <figcaption>
-            <h3>Place two workers</h3>
-            <p>Place one per turn. Blue goes first.</p>
+            <h3 data-i18n="placeTitle"></h3>
+            <p data-i18n="placeRule"></p>
           </figcaption>
         </figure>
         <figure hidden>
           <img src="./assets/guide/move.webp" width="900" height="540" draggable="false"
-            alt="The blue target beside the selected worker is one level higher. Diagonal moves count too." />
+            data-i18n-alt="moveAlt" />
           <figcaption>
-            <h3>Move one space</h3>
-            <p>Climb up to one level. Drop any distance.</p>
+            <h3 data-i18n="moveTitle"></h3>
+            <p data-i18n="moveRule"></p>
           </figcaption>
         </figure>
         <figure hidden>
           <img src="./assets/guide/build.webp" width="900" height="540" draggable="false"
-            alt="Gold plus signs mark open spaces beside the worker who just moved." />
+            data-i18n-alt="buildAlt" />
           <figcaption>
-            <h3>Build beside that worker</h3>
-            <p>Add one level on a gold square.</p>
+            <h3 data-i18n="buildTitle"></h3>
+            <p data-i18n="buildRule"></p>
           </figcaption>
         </figure>
         <figure hidden>
           <img src="./assets/guide/dome.webp" width="900" height="540" draggable="false"
-            alt="A blue dome covers the roof of a three-level tower." />
+            data-i18n-alt="domeAlt" />
           <figcaption>
-            <h3>Block with a dome</h3>
-            <p>Build on level 3 to close it to both players.</p>
+            <h3 data-i18n="domeTitle"></h3>
+            <p data-i18n="domeGuide"></p>
           </figcaption>
         </figure>
         <figure hidden>
           <img src="./assets/guide/win.webp" width="900" height="540" draggable="false"
-            alt="A gold arrow marks the winning move from level 2 to an open level 3." />
+            data-i18n-alt="winAlt" />
           <figcaption>
-            <h3>Step up to level 3 to win</h3>
-            <p>You also win if your opponent can’t move.</p>
+            <h3 data-i18n="winTitle"></h3>
+            <p data-i18n="winRule"></p>
           </figcaption>
         </figure>
       </div>
       <footer>
-        <button id="previous-rule" disabled>Back</button>
+        <button id="previous-rule" disabled data-i18n="back"></button>
         <span id="rule-count"></span>
-        <button id="next-rule" class="primary">Next</button>
+        <button id="next-rule" class="primary" data-i18n="next"></button>
       </footer>
     </dialog>
     <dialog id="history-dialog" aria-labelledby="history-title">
       <form method="dialog">
-        <header><h2 id="history-title">Move history</h2><button class="link">Close</button></header>
+        <header><h2 id="history-title" data-i18n="history"></h2><button class="link" data-i18n="close"></button></header>
       </form>
     </dialog>
     <dialog id="side-dialog" aria-labelledby="side-title">
       <form method="dialog">
-        <h2 id="side-title">Switch sides?</h2>
-        <p>Changing sides starts a new game. The current game will end.</p>
+        <h2 id="side-title" data-i18n="switchTitle"></h2>
+        <p data-i18n="switchWarning"></p>
         <div class="choices">
-          <button class="link" value="keep">Keep playing</button>
-          <button class="primary" value="switch">Switch sides</button>
+          <button class="link" value="keep" data-i18n="keepPlaying"></button>
+          <button class="primary" value="switch" data-i18n="switchSides"></button>
         </div>
       </form>
     </dialog>

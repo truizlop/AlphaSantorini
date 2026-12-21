@@ -1,4 +1,5 @@
 import { BOARD_SIZE } from "../game/actions";
+import { strings } from "../strings";
 import type { BoardView } from "./markers";
 import type { Player } from "./sceneAssets";
 import { workerPortrait } from "./portrait";
@@ -67,9 +68,6 @@ function drawCrest(svg: SVGElement): void {
     `<circle class="winner" cx="60" cy="33" r="5.2"/>`;
 }
 
-const sideName = (player: Player) => player === "one" ? "Blue" : "Coral";
-
-
 const element = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
 function setupGuide(): void {
@@ -85,8 +83,8 @@ function setupGuide(): void {
     index = step;
     slides.forEach((slide, i) => { slide.hidden = i !== index; });
     previous.disabled = index === 0;
-    next.textContent = index === last ? "Done" : "Next";
-    element("rule-count").textContent = `${index + 1} of ${slides.length}`;
+    next.textContent = index === last ? strings.done : strings.next;
+    element("rule-count").textContent = strings.page(index + 1, slides.length);
   };
   element("open-rules").addEventListener("click", () => {
     show(0);
@@ -238,13 +236,13 @@ export class Hud {
       bar.style.transform = `scaleX(${Math.min(1, Math.max(0, fraction))})`;
       label.textContent = text;
     };
-    report(0, "Directing the replay…");
+    report(0, strings.directing);
     try {
       await controls.exportReplay(report, job.signal);
-      report(1, "Replay ready");
+      report(1, strings.replayReady);
     } catch (error) {
       const aborted = (error as Error)?.name === "AbortError";
-      report(0, aborted ? "Export canceled" : "Couldn’t export the replay. Try again.");
+      report(0, aborted ? strings.canceled : strings.exportFailed);
       if (!aborted) console.error(error);
     } finally {
       this.exporting = undefined;
@@ -298,12 +296,12 @@ export class Hud {
         console.warn("Winner portrait unavailable", error);
       }
     }
-    element("result-title").textContent = !winner ? "Draw" : won ? "Victory" : "Defeat";
-    element("result-kicker").textContent = !winner ? "Game over" :
-      `${sideName(winner)} wins · ${this.stats.turns} turns`;
-    element("result-reason").textContent = !winner ? "Neither side can move." :
-      climbed ? `${won ? "You" : "The AI"} reached level 3 at ${square(top!)}.` :
-        won ? "The AI has no legal move left." : "Your workers have no legal move left.";
+    element("result-title").textContent = !winner ? strings.draw : won ? strings.victory : strings.defeat;
+    element("result-kicker").textContent = !winner ? strings.gameOver :
+      strings.resultLine(winner, this.stats.turns);
+    element("result-reason").textContent = !winner ? strings.neitherCanMove :
+      climbed ? (won ? strings.youClimbed : strings.aiClimbed)(square(top)) :
+        won ? strings.aiStuck : strings.youStuck;
     element("stat-turns").textContent = String(this.stats.turns);
     element("stat-levels").textContent = String(this.stats.levels);
     element("stat-domes").textContent = String(this.stats.domes);
@@ -344,12 +342,12 @@ export class Hud {
       return item;
     };
     field("number", String(this.history.childElementCount + 1));
-    field("player", play.player === this.human ? "You" : "AI");
-    field("move", play.from === null ? `Place ${square(play.to)}` : `${square(play.from)} → ${square(play.to)}`);
+    field("player", play.player === this.human ? strings.you : strings.ai);
+    field("move", play.from === null ? strings.placement(square(play.to)) : `${square(play.from)} → ${square(play.to)}`);
     if (play.build !== null) {
-      const what = play.height === 4 ? "Dome" : `Level ${play.height}`;
+      const what = play.height === 4 ? strings.dome : strings.level(play.height);
       const where = square(play.build);
-      field("build", `${where} · ${what}`).setAttribute("aria-label", `Built ${what} at ${where}`);
+      field("build", `${where} · ${what}`).setAttribute("aria-label", strings.built(what, where));
     }
     this.history.prepend(row);
     if (!this.historyDialog.open) element("move-list").scrollTop = 0;
@@ -373,47 +371,45 @@ export class Hud {
     const degraded = model === "baseline" || model === "failed";
     element("model").dataset.degraded = String(degraded);
     element("retry-ai").hidden = !degraded;
-    element("ai-status").textContent = model === "failed" ? "Search unavailable · random moves" :
-      model === "baseline" ? "Baseline AI · model unavailable" :
-      model === "loading" ? "Loading neural AI…" : "Neural AI ready";
+    element("ai-status").textContent = strings.aiStatus[model];
     const menu = element("open-menu");
     menu.dataset.degraded = String(degraded);
-    menu.setAttribute("aria-label", degraded ? "Menu · Neural AI unavailable" : "Menu");
+    menu.setAttribute("aria-label", degraded ? strings.degradedMenu : strings.menu);
     element("play-again").hidden = !ended;
-    element("new-game").textContent = ended ? "Play again" : "New game";
-    element("turn").textContent = ended ? "Game over" : thinking ? "AI turn" : "Your turn";
+    element("new-game").textContent = ended ? strings.playAgain : strings.newGame;
+    element("turn").textContent = ended ? strings.gameOver : thinking ? strings.aiTurn : strings.yourTurn;
     const { boardHeights, workers, phase } = view.summary;
     const targets = [...view.targets.values()];
     const building = targets.includes("build");
     this.current.dataset.building = String(building);
     const title = element("phase");
     if (ended) {
-      title.textContent = !winner ? "Draw" : winner === player ? "You win" : "AI wins";
+      title.textContent = !winner ? strings.draw : winner === player ? strings.youWin : strings.aiWins;
       const top = view.winner;
-      this.instruction = !winner ? "Neither side can move." :
-        top !== null && boardHeights[top] === 3 ? `Level 3 reached at ${square(top)}.` :
-          winner === player ? "The AI has no legal move." : "You have no legal move.";
+      this.instruction = !winner ? strings.neitherCanMove :
+        top !== null && boardHeights[top] === 3 ? strings.reachedLevel(square(top)) :
+          winner === player ? strings.noAIMove : strings.noMove;
     } else if (thinking) {
-      title.textContent = model === "loading" ? "Loading AI…" : "Thinking…";
-      this.instruction = phase === "placement" ? "The AI is placing a worker." : "The AI is choosing a move and build.";
+      title.textContent = model === "loading" ? strings.loadingAI : strings.thinking;
+      this.instruction = phase === "placement" ? strings.aiPlacing : strings.aiChoosing;
     } else if (phase === "placement") {
       const first = !workers.some(w => w.player === player);
-      title.textContent = "Place a worker";
-      this.instruction = `Choose an open tile for your ${first ? "first" : "second"} worker.`;
+      title.textContent = strings.placeWorker;
+      this.instruction = first ? strings.firstWorker : strings.secondWorker;
     } else if (view.selected === null) {
-      title.textContent = "Select a worker";
-      this.instruction = "Choose one of your ringed workers.";
+      title.textContent = strings.selectWorker;
+      this.instruction = strings.ringedWorker;
     } else if (building) {
-      title.textContent = "Build a level";
-      this.instruction = `Build next to ${square(view.selected)} on a gold tile.`;
+      title.textContent = strings.buildLevel;
+      this.instruction = strings.buildNextTo(square(view.selected));
     } else {
-      title.textContent = "Move a worker";
-      this.instruction = targets.includes("win") ?
-        "Step onto the gold arrow to win." : `Choose a blue tile next to ${square(view.selected)}.`;
+      title.textContent = strings.moveWorker;
+      this.instruction = targets.includes("win") ? strings.goldArrow : strings.moveNextTo(square(view.selected));
     }
-    const step = phase === "placement" ? "Place" : view.selected === null ? "Select" : building ? "Build" : "Move";
+    const step = phase === "placement" ? strings.place : view.selected === null ? strings.select :
+      building ? strings.build : strings.move;
     this.compactTurn = ended ? title.textContent :
-      thinking ? model === "loading" ? "Loading AI…" : "AI thinking…" : `Your turn · ${step}`;
+      thinking ? model === "loading" ? strings.loadingAI : strings.aiThinking : `${strings.yourTurn} · ${step}`;
     this.detail(this.instruction);
   }
 
@@ -423,17 +419,17 @@ export class Hud {
       return;
     }
     const height = view.summary.boardHeights[index];
-    const level = height === 4 ? "Dome" : height ? `Level ${height}` : "Ground";
+    const level = height === 4 ? strings.dome : height ? strings.level(height) : strings.ground;
     const target = view.targets.get(index);
-    const action = target === "build" ? height === 3 ? "Build a dome" : `Build level ${height + 1}` :
-      target === "place" ? "Place a worker" : target === "win" ? "Level 3 · Win" :
-      target === "select" ? `Worker · ${level}` : target === "move" ? `Move · ${level}` :
-        `${level} · Unavailable`;
+    const action = target === "build" ? height === 3 ? strings.buildDome : strings.buildAtLevel(height + 1) :
+      target === "place" ? strings.placeWorker : target === "win" ? strings.winningMove :
+      target === "select" ? `${strings.worker} · ${level}` : target === "move" ? `${strings.move} · ${level}` :
+        `${level} · ${strings.unavailable}`;
     this.detail(`${square(index)} · ${action}`, "preview", armed);
     if (armed) this.cancel.hidden = false;
-    const short = target === "build" ? height === 3 ? "Dome" : `Level ${height + 1}` :
-      target === "place" ? "Place" : target === "win" ? "Win" :
-      target === "select" ? "Select" : target === "move" ? level : "Unavailable";
+    const short = target === "build" ? height === 3 ? strings.dome : strings.level(height + 1) :
+      target === "place" ? strings.place : target === "win" ? strings.win :
+      target === "select" ? strings.select : target === "move" ? level : strings.unavailable;
     this.compact.textContent = `${square(index)} · ${short}`;
   }
 

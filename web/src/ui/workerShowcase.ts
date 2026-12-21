@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { strings } from "../strings";
 import {
   createSantoriniWorkerModel,
   type SantoriniWorkerId,
@@ -33,8 +34,8 @@ export function mountWorkerShowcase(): WorkerShowcaseHandle {
 
   const heading = document.createElement("div");
   heading.innerHTML = `
-    <strong>SANTORINI WORKERS</strong>
-    <span>BUILDER · ARCHITECT &nbsp; | &nbsp; PLAYER ONE · PLAYER TWO</span>
+    <strong>${strings.showcase}</strong>
+    <span>${strings.roles}</span>
   `;
   Object.assign(heading.style, {
     position: "absolute",
@@ -44,6 +45,7 @@ export function mountWorkerShowcase(): WorkerShowcaseHandle {
     fontFamily: '"DM Sans", sans-serif',
     letterSpacing: "4px",
     textAlign: "center",
+    textWrap: "balance",
     pointerEvents: "none",
   });
   const title = heading.querySelector("strong");
@@ -109,10 +111,10 @@ export function mountWorkerShowcase(): WorkerShowcaseHandle {
     x: number;
     label: string;
   }> = [
-    { player: "one", workerId: "one", x: -0.84, label: "P1 BUILDER" },
-    { player: "one", workerId: "two", x: -0.28, label: "P1 ARCHITECT" },
-    { player: "two", workerId: "one", x: 0.28, label: "P2 BUILDER" },
-    { player: "two", workerId: "two", x: 0.84, label: "P2 ARCHITECT" },
+    { player: "one", workerId: "one", x: -0.84, label: strings.builder(1) },
+    { player: "one", workerId: "two", x: -0.28, label: strings.architect(1) },
+    { player: "two", workerId: "one", x: 0.28, label: strings.builder(2) },
+    { player: "two", workerId: "two", x: 0.84, label: strings.architect(2) },
   ];
 
   const workers = specs.map(({ player, workerId, x }) => {
@@ -245,10 +247,11 @@ export function mountWorkerShowcase(): WorkerShowcaseHandle {
     right: "12%",
     bottom: "calc(22px + var(--bottom))",
     display: "grid",
-    gridTemplateColumns: "repeat(4, 1fr)",
+    gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
+    alignItems: "center",
     color: "#36546a",
     font: '700 11px "DM Sans", sans-serif',
-    letterSpacing: "1px",
+    letterSpacing: "clamp(0px, 1vw - 3.2px, 1px)",
     textAlign: "center",
     pointerEvents: "none",
   });

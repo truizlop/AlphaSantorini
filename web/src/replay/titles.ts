@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import { side, type Highlight } from "./highlights";
+import { strings } from "../strings";
+import type { Highlight } from "./highlights";
 import type { Player } from "../ui/sceneAssets";
 
 // Upload one transparent plate per shot. Compositing on the GPU avoids
@@ -76,14 +77,14 @@ export function titles(width: number, height: number, winner: Player | null, mov
       if (title === "opening") {
         shade("opening");
         text("AlphaSantorini", 323, 114, true, -5);
-        text("BLUE   ·   CORAL", 398, 31, false, 5);
+        text(`${strings.sides.one}   ·   ${strings.sides.two}`.toUpperCase(), 398, 31, false, 5);
       } else if (title === "result") {
-        text(winner ? `${side(winner)} wins` : "Draw", 350, 148, true, -5);
-        kicker(`${moves} MOVES`, 428);
+        text(winner ? strings.wins(winner) : strings.draw, 350, 148, true, -5);
+        kicker(strings.moveCount(moves).toUpperCase(), 428);
         text("AlphaSantorini", 1549, 87, true, -4);
         text("truizlop.github.io/AlphaSantorini", 1615, 37);
       } else {
-        kicker(`MOVE ${title.move}`, 1487);
+        kicker(strings.moveNumber(title.move).toUpperCase(), 1487);
         text(title.caption, 1588, 78, true, -2);
       }
       ctx.restore();

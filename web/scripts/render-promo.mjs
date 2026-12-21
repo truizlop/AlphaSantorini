@@ -12,7 +12,13 @@ import { chromium } from "playwright";
 
 const root = new URL("../", import.meta.url);
 const promo = new URL("promo/", root);
-const footage = new URL(process.env.PROMO_FOOTAGE ? pathToFileURL(process.env.PROMO_FOOTAGE + "/").href : "footage/", promo);
+// PROMO_LANG=es renders the Spanish cut from promo/footage-es/.
+const spanish = process.env.PROMO_LANG === "es";
+const suffix = spanish ? "-es" : "";
+const footage = new URL(process.env.PROMO_FOOTAGE ? pathToFileURL(process.env.PROMO_FOOTAGE + "/").href : `footage${suffix}/`, promo);
+const copy = spanish
+  ? { tagline: "¿Te atreves a ganarle?", facts: ["Gratis", "Sin App Store", "Funciona sin conexión", "Añádela a tu inicio"] }
+  : { tagline: "Can you outbuild it?", facts: ["Free", "No App Store", "Plays offline", "Add to Home Screen"] };
 const fps = 30;
 const fade = 0.4; // crossfade between shots, seconds
 
@@ -25,21 +31,28 @@ const formats = {
 // timed relative to the start of their shot.
 const shots = [
   { clip: "01-hero", dur: 3.4, from: 0,
-    caption: { at: 0.35, kicker: "AlphaSantorini", line: "An AI that learned Santorini by playing <em>itself</em>." } },
+    caption: { at: 0.35, kicker: "AlphaSantorini", line: "An AI that learned Santorini by playing <em>itself</em>.",
+      es: ["AlphaSantorini", "Una IA que aprendió Santorini jugando <em>contra sí misma</em>."] } },
   { clip: "02-place", dur: 2.8, from: 0,
-    caption: { at: 0.2, kicker: "1 · Place", line: "Set down two builders." } },
+    caption: { at: 0.2, kicker: "1 · Place", line: "Set down two builders.",
+      es: ["1 · Coloca", "Sitúa a tus dos constructores."] } },
   { clip: "03-move-build", dur: 3.6, from: 0,
-    caption: { at: 0.2, kicker: "2 · Move, then build", line: "Every turn raises the island." } },
+    caption: { at: 0.2, kicker: "2 · Move, then build", line: "Every turn raises the island.",
+      es: ["2 · Mueve y construye", "Cada turno, la isla crece."] } },
   { clip: "04-ai-reply", dur: 3.8, from: 0,
-    caption: { at: 0.2, kicker: "Its turn", line: "Neural network + tree search, running <em>on your phone</em>." } },
+    caption: { at: 0.2, kicker: "Its turn", line: "Neural network + tree search, running <em>on your phone</em>.",
+      es: ["Su turno", "Red neuronal + búsqueda en árbol, <em>en tu móvil</em>."] } },
   { clip: "05-tower", dur: 3.6, from: 0,
-    caption: { at: 0.2, kicker: "3 · Domes block", line: "Cap a tower before it’s climbed." } },
+    caption: { at: 0.2, kicker: "3 · Domes block", line: "Cap a tower before it’s climbed.",
+      es: ["3 · Las cúpulas bloquean", "Cierra una torre antes de que la suban."] } },
   // The result card slides in at ~2.9 s; the caption leaves before it.
   { clip: "06-win", dur: 5.0, from: 0,
-    caption: { at: 0.2, until: 2.6, kicker: "4 · Win", line: "Step up to the third level." } },
+    caption: { at: 0.2, until: 2.6, kicker: "4 · Win", line: "Step up to the third level.",
+      es: ["4 · Gana", "Sube al tercer nivel."] } },
   // A real export from the game: the vertical film, pillarboxed in the wide cut.
   { clip: "09-replay", dur: 4.6, from: 8.4, fit: "contain",
-    caption: { at: 0.25, kicker: "Export replay", line: "Your game, retold as a <em>highlight film</em>." } },
+    caption: { at: 0.25, kicker: "Export replay", line: "Your game, retold as a <em>highlight film</em>.",
+      es: ["Exportar repetición", "Tu partida, contada como una <em>película</em>."] } },
 ];
 const endCard = 4.0;
 
@@ -84,9 +97,9 @@ ${vertical ? "" : ".side .line { max-width: 360px; font-size: 40px; }"}
 .end .rule { width: 46px; height: 2px; background: #c33b20; margin-top: 22px; }
 </style></head><body><div id="stage">
 <div class="scrim"></div>
-${shots.map((shot, i) => `<div class="cap${shot.fit ? " side" : ""}" id="cap${i}"><div class="kicker">${shot.caption.kicker}</div><div class="line">${shot.caption.line}</div></div>`).join("")}
-<div class="end"><img src="${icon}" alt=""><h1>AlphaSantorini</h1><p>Can you outbuild it?</p><div class="rule"></div>
-<div class="facts"><span>Free</span><span>No App Store</span><span>Plays offline</span><span>Add to Home Screen</span></div>
+${shots.map((shot, i) => `<div class="cap${shot.fit ? " side" : ""}" id="cap${i}"><div class="kicker">${spanish ? shot.caption.es[0] : shot.caption.kicker}</div><div class="line">${spanish ? shot.caption.es[1] : shot.caption.line}</div></div>`).join("")}
+<div class="end"><img src="${icon}" alt=""><h1>AlphaSantorini</h1><p>${copy.tagline}</p><div class="rule"></div>
+<div class="facts">${copy.facts.map(fact => `<span>${fact}</span>`).join("")}</div>
 <div class="url">truizlop.github.io/AlphaSantorini</div></div>
 </div></body></html>`;
 }
@@ -111,7 +124,7 @@ async function renderOverlay(name, format, dir) {
   mkdirSync(dir, { recursive: true });
   const browser = await chromium.launch({ channel: "chrome" });
   const page = await browser.newPage({ viewport: { width: format.width / format.scale, height: format.height / format.scale }, deviceScaleFactor: format.scale });
-  const html = fileURLToPath(new URL(`overlay-${name}.html`, promo));
+  const html = fileURLToPath(new URL(`overlay-${name}${suffix}.html`, promo));
   await writeFile(html, overlayPage(format));
   await page.goto(pathToFileURL(html).href);
   await page.evaluate(() => document.fonts.ready);
@@ -173,9 +186,9 @@ const only = process.argv[2];
 mkdirSync(promo, { recursive: true });
 for (const [name, format] of Object.entries(formats)) {
   if (only && only !== name) continue;
-  const base = fileURLToPath(new URL(`base-${name}.mp4`, promo));
-  const frames = fileURLToPath(new URL(`overlay-${name}`, promo));
-  const out = fileURLToPath(new URL(`alphasantorini-${name}.mp4`, promo));
+  const base = fileURLToPath(new URL(`base-${name}${suffix}.mp4`, promo));
+  const frames = fileURLToPath(new URL(`overlay-${name}${suffix}`, promo));
+  const out = fileURLToPath(new URL(`alphasantorini-${name}${suffix}.mp4`, promo));
   renderBase(name, format, base);
   await renderOverlay(name, format, frames);
   run("ffmpeg", ["-y", "-loglevel", "error", "-i", base, "-framerate", String(fps), "-i", `${frames}/%05d.png`,

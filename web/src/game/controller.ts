@@ -1,4 +1,5 @@
 import { wasm, type StateSummary } from "../engine/wasmBridge";
+import { strings } from "../strings";
 import { BOARD_SIZE, decodeAction, destination } from "./actions";
 import type { SearchReply, SearchRequest } from "./search.worker";
 import { BoardScene } from "../ui/scene";
@@ -165,15 +166,14 @@ export class GameController {
       this.showTurn();
       const heights = this.summary.boardHeights;
       const occupied = this.view.summary.workers.find(w => cell(w) === index);
-      const message = this.summary.phase === "placement" ? "That tile is occupied. Choose an open tile." :
-        heights[index] === 4 ? "A dome blocks this tower." :
-        occupied && this.movedTo !== null ? "Choose an empty tile to build on." :
-        occupied?.player === this.humanPlayer ? "This worker has no legal move." :
-        occupied ? "That tile belongs to the AI." :
-        this.movedTo !== null ? "Build beside the worker you moved." :
-        !this.selected ? "Choose a ringed worker first." :
-        heights[index] > heights[cell(this.selected)] + 1 ? "Climb only one level at a time." :
-          "Move to a neighboring blue tile.";
+      const message = this.summary.phase === "placement" ? strings.occupied :
+        heights[index] === 4 ? strings.blocked :
+        occupied && this.movedTo !== null ? strings.buildEmpty :
+        occupied?.player === this.humanPlayer ? strings.stuck :
+        occupied ? strings.aiTile :
+        this.movedTo !== null ? strings.buildBeside :
+        !this.selected ? strings.selectFirst :
+        heights[index] > heights[cell(this.selected)] + 1 ? strings.tooHigh : strings.moveBeside;
       this.hud.reject(message);
       return;
     }

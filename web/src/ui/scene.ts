@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { BOARD_SIZE } from "../game/actions";
+import { strings } from "../strings";
 import { buildLift, createBoardWorld, hopPawn, placePawn } from "./boardWorld";
 import { Markers, type BoardView } from "./markers";
 import { Orbit } from "./orbit";
@@ -46,7 +47,7 @@ export class BoardScene {
     const canvas = renderer.domElement;
     canvas.tabIndex = 0;
     canvas.setAttribute("role", "application");
-    canvas.setAttribute("aria-label", "Santorini board. Arrow keys move the cursor, Enter chooses a tile, Escape goes back.");
+    canvas.setAttribute("aria-label", strings.keyboard);
     this.container.append(canvas);
     this.orbit = new Orbit(canvas, (x, y) => this.hover(x, y), () => this.input.preview(null), (x, y, touch) => {
       const index = this.pick(x, y, touch);

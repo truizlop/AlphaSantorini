@@ -29,11 +29,11 @@ async function resize(page, viewport, insets = {}) {
   });
   const issues = await page.evaluate(({ left = 0, right = 0, top = 0, bottom = 0 }) => {
     const bad = [];
-    const controls = document.querySelector("#rules-dialog[open]") ??
+    const controls = document.querySelector("dialog[open]:not(#game-menu)") ??
       document.querySelector("#game-menu[open]") ?? document.querySelector("main");
     for (const control of controls.querySelectorAll("button, select")) {
       const r = control.getBoundingClientRect();
-      if (!r.width || !r.height) continue;
+      if (!r.width || !r.height || getComputedStyle(control).visibility === "hidden") continue;
       const center = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
       if (r.width < 44 || r.height < 44 || r.top < top - 1 || r.left < left - 1 ||
         r.bottom > innerHeight - bottom + 1 || r.right > innerWidth - right + 1 ||
@@ -46,7 +46,7 @@ async function resize(page, viewport, insets = {}) {
   assert.deepEqual(issues, [], `Viewport ${viewport.width} × ${viewport.height}`);
 }
 
-async function openGame(t, base = "/", config = {}) {
+async function openGame(t, base = "/", { locale = "en-US", ...config } = {}) {
   // GitHub Pages serves the same static build without Vite's COOP/COEP headers.
   const server = await preview({ base, ...config, preview: { host: "127.0.0.1", port: 0 } });
   const disconnect = async () => {
@@ -55,7 +55,7 @@ async function openGame(t, base = "/", config = {}) {
   t.after(disconnect);
   const browser = await webkit.launch();
   t.after(() => browser.close());
-  const page = await browser.newPage({ viewport: folded, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
+  const page = await browser.newPage({ locale, viewport: folded, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
   page.on("console", event => { if (event.type() === "error") errors.push(event.text()); });
@@ -389,8 +389,7 @@ function box(data, type) {
   assert.fail(`Missing ${type} box`);
 }
 
-test("a finished game can cancel and export a portrait H.264 replay offline", { timeout: 180000 }, async t => {
-  const { page, errors, choose, disconnect, history, board } = await openGame(t, "/AlphaSantorini/");
+async function winOffline({ page, choose, disconnect, history }) {
   await page.waitForFunction(() => navigator.serviceWorker.controller?.state === "activated");
   await page.addInitScript(() => {
     // Script only the opponent. The Swift engine still validates and
@@ -417,11 +416,81 @@ test("a finished game can cancel and export a portrait H.264 replay offline", { 
     for (const tile of turn.split(" ")) await choose(tile);
   }
   assert.equal(await history.count(), 23);
-  const button = page.locator("#export-replay");
-  await button.waitFor({ state: "visible" });
-  // The result dialog sits in the middle of the screen once it settles.
+  await page.locator("#result").waitFor();
   await page.waitForFunction(() => document.getElementById("result").getAnimations({ subtree: true })
     .every(animation => animation.playState === "finished"));
+}
+
+test("Spanish follows the device locale and fits small phones in WebKit", { timeout: 120000 }, async t => {
+  const game = await openGame(t, "/", { locale: "es-ES" });
+  const { page, board, errors } = game;
+  const fits = async selector => {
+    for (const viewport of [{ width: 360, height: 640 }, { width: 320, height: 568 }]) {
+      await resize(page, viewport);
+      // Check the text itself, too. A button can fit the viewport while its label is clipped.
+      const clipped = await page.locator(selector).evaluate(root => {
+        const labels = root.querySelectorAll("button, select, h1, h2, h3, p, dt, #compact-turn, #rule-count, #ai-status");
+        return [root, ...labels].filter(node => node.clientWidth &&
+          (node.scrollWidth > node.clientWidth + 1 || node.scrollHeight > node.clientHeight + 1))
+          .map(node => node.id || node.textContent);
+      });
+      assert.deepEqual(clipped, [], `${selector} at ${viewport.width}px`);
+    }
+  };
+  assert.equal(await page.locator("html").getAttribute("lang"), "es");
+  assert.match(await board.getAttribute("aria-label"), /Tablero de Santorini/);
+  assert.equal(await page.locator("#compact-turn").innerText(), "Tu turno · Coloca");
+  await fits("#current");
+  await board.tap({ position: { x: 160, y: 230 } });
+  assert.match(await page.locator("#compact-turn").innerText(), /^[A-E][1-5] · Coloca$/);
+  assert.equal(await page.locator("#confirm-move").innerText(), "Confirmar");
+  await fits("#current");
+  await page.getByRole("button", { name: /Menú/ }).tap();
+  assert.equal(await page.locator("#new-game").innerText(), "Nueva partida");
+  assert.equal(await page.locator("#difficulty").getAttribute("aria-label"), "Dificultad de la IA");
+  assert.equal(await page.locator("#difficulty option:checked").textContent(), "Media");
+  await fits("#game-menu");
+  await page.getByRole("button", { name: "Cómo jugar" }).tap();
+  assert.equal(await page.locator("#rule-steps figure:visible h3").innerText(), "Coloca dos trabajadores");
+  assert.match(await page.locator("#rule-steps figure:visible img").getAttribute("alt"), /trabajadores azules/);
+  for (let n = 1; n <= 5; n++) {
+    assert.equal(await page.locator("#rule-count").innerText(), `${n} de 5`);
+    assert.equal(await page.locator("#next-rule").innerText(), n === 5 ? "Listo" : "Siguiente");
+    await fits("#rules-dialog");
+    await page.locator("#next-rule").tap();
+  }
+  await winOffline(game);
+  assert.equal(await page.locator("#result-title").innerText(), "Victoria");
+  assert.equal(await page.locator("#result-kicker").textContent(), "Gana Azul · 19 turnos");
+  assert.equal(await page.locator("#result-reason").innerText(), "Has subido al nivel 3 en C2.");
+  assert.equal(await page.locator("#export-replay").innerText(), "Exportar repetición");
+  assert.equal(await page.locator("#result-again").innerText(), "Jugar otra vez");
+  await fits("#result");
+  await page.locator("#export-replay").tap();
+  await page.locator("#replay-label").filter({ hasText: "Creando" }).waitFor();
+  await page.locator("#cancel-replay").tap();
+  await page.getByText("Exportación cancelada").waitFor();
+  await fits("#result");
+  await page.locator("#close-result").tap();
+  await page.locator("#open-result").waitFor();
+  await fits("#current");
+  await page.locator("#open-menu").tap();
+  assert.deepEqual((await page.locator("#history .player").allTextContents()).slice(0, 2), ["Tú", "IA"]);
+  assert.equal(await page.locator("#history .build").first().innerText(), "B3 · Nivel 3");
+  await fits("#game-menu");
+  await page.goto(game.url + "?lang=en");
+  await page.locator("#loading-overlay").waitFor({ state: "detached" });
+  assert.equal(await page.locator("html").getAttribute("lang"), "en");
+  assert.equal(await page.locator("#compact-turn").innerText(), "Your turn · Place");
+  assert.deepEqual(errors, []);
+});
+
+test("a finished game can cancel and export a portrait H.264 replay offline", { timeout: 180000 }, async t => {
+  const game = await openGame(t, "/AlphaSantorini/");
+  const { page, errors, board } = game;
+  await winOffline(game);
+  const button = page.locator("#export-replay");
+  // The result dialog sits in the middle of the screen once it settles.
   const card = await page.locator("#result").boundingBox();
   const screen = page.viewportSize();
   assert.ok(Math.abs(card.x + card.width / 2 - screen.width / 2) < 1.5, `result x: ${card.x}`);

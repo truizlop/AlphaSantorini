@@ -504,8 +504,9 @@ dialog p { font-size: 15px; margin-top: 12px; }
   }
   #current:not([data-building="true"]):has(#confirm-move[hidden]) #cancel-move { display: none; }
   #current #confirm-move, #current #play-again { padding-inline: 13px; min-height: 44px; }
+  #current #play-again { flex-shrink: 1; min-width: min-content; line-height: 1.25; text-wrap: balance; }
   #cancel-move { text-decoration: none; color: var(--muted); }
-  #game-menu, #rules-dialog {
+  #game-menu, #rules-dialog, #install-dialog {
     left: var(--left);
     right: var(--right);
     width: min(480px, calc(100vw - var(--left) - var(--right) - 20px));
@@ -538,13 +539,16 @@ dialog p { font-size: 15px; margin-top: 12px; }
   #rules-dialog footer { grid-column: 2; padding-bottom: 10px; }
 }
 
+@media (max-width: 389px) {
+  #current { gap: 2px; padding-left: 9px; }
+  #current button { padding-inline: 4px; }
+  #current #confirm-move, #current #play-again { padding-inline: 8px; }
+}
+
 @media (max-width: 359px) {
   #rules-dialog { --space: 12px; }
   #rule-steps p { font-size: 13px; }
-  #current { gap: 2px; padding-left: 9px; }
   #compact-turn, #current button { font-size: 13px; }
-  #current button { padding-inline: 4px; }
-  #current #confirm-move { padding-inline: 8px; }
 }
 
 /* On a rotated phone leave the full height to the island. */
@@ -736,9 +740,9 @@ dialog p { font-size: 15px; margin-top: 12px; }
   font: 500 26px/1.05 var(--serif);
   font-variant-numeric: tabular-nums lining-nums;
 }
-.result-actions { display: flex; gap: 10px; margin-top: 16px; }
-.result-actions button { flex: 1; min-height: 50px; border-radius: 12px; white-space: nowrap; }
-#export-replay { flex: 1.25; display: inline-flex; align-items: center; justify-content: center; gap: 9px; padding: 0 14px; }
+.result-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+.result-actions button { flex: 1 0 auto; min-height: 50px; border-radius: 12px; white-space: nowrap; }
+#export-replay { flex-grow: 1.25; display: inline-flex; align-items: center; justify-content: center; gap: 9px; padding: 0 14px; }
 #export-replay svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
 .ghost { box-shadow: inset 0 0 0 1.5px #c6c6b8; padding: 0 14px; }
 #result[data-exporting="true"] .result-actions button { opacity: .45; pointer-events: none; }
@@ -754,7 +758,7 @@ dialog p { font-size: 15px; margin-top: 12px; }
 }
 .progress-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; }
 #replay-label { font-size: 14px; color: var(--muted); }
-#open-result { flex: none; }
+#open-result { flex: none; padding-inline: 8px; text-decoration: none; color: var(--muted); }
 #hud #open-result { margin-left: auto; }
 
 #result.enter { animation: result-in .5s cubic-bezier(.2, .85, .25, 1) both; }
@@ -776,7 +780,19 @@ dialog p { font-size: 15px; margin-top: 12px; }
 @keyframes figure-in { from { opacity: 0; transform: translateY(26px) scale(.9); } }
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
 
-#current #open-result { padding-inline: 8px; text-decoration: none; color: var(--muted); }
+/* Leave room for two full-width actions and export progress on short phones. */
+@media (max-height: 640px) {
+  .result-hero { height: 146px; }
+  #result-crest { width: 164px; }
+  #result-portrait { width: 94px; }
+  .result-body { padding: 4px 16px 14px; }
+  #result-title { font-size: 48px; }
+  #result-stats { margin-top: 12px; padding-block: 8px; }
+  .result-actions { margin-top: 12px; gap: 8px; }
+  .result-actions button { min-height: 44px; }
+  #replay-progress { margin-top: 8px; }
+}
+
 /* Short landscape phones: a side-by-side layout fits the height. */
 @media (max-height: 500px) and (min-width: 560px) {
   #result { width: min(560px, calc(100vw - var(--left) - var(--right) - 32px)); display: grid; grid-template-columns: 200px 1fr; }
@@ -794,7 +810,97 @@ dialog p { font-size: 15px; margin-top: 12px; }
   #result-stats { margin-top: 12px; }
 }
 
+/* Add to Home Screen: a quiet pill over the sea, and the guided steps. */
+#install-pill {
+  position: fixed;
+  z-index: 1;
+  top: calc(var(--top) + 12px);
+  left: calc(var(--left) + 12px);
+  display: flex;
+  align-items: center;
+  border-radius: 999px;
+  background: rgba(248, 246, 238, .9);
+  -webkit-backdrop-filter: blur(10px) saturate(1.3);
+  backdrop-filter: blur(10px) saturate(1.3);
+  box-shadow: 0 2px 10px rgba(0, 43, 71, .22);
+  animation: pill-in .5s cubic-bezier(.2, .8, .2, 1) .8s both;
+}
+#install-pill[hidden] { display: none; }
+#install-app {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 4px 0 14px;
+  font-size: 14px;
+  font-weight: 680;
+}
+#install-pill svg, .install-row svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; flex: none; }
+#install-dismiss { display: grid; place-items: center; color: var(--muted); }
+#install-dismiss svg { width: 16px; height: 16px; }
+@keyframes pill-in { from { opacity: 0; transform: translateY(-8px); } }
+.install-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin-top: 12px;
+  padding: 0 14px;
+  border-radius: 8px;
+  background: #ebe8db;
+  font-size: 15px;
+  text-align: left;
+}
+#install-dialog { width: min(420px, calc(100vw - var(--left) - var(--right) - 32px)); }
+.install-hero { display: flex; align-items: center; gap: 14px; }
+.install-hero img { width: 64px; height: 64px; border-radius: 22.5%; box-shadow: 0 6px 16px rgba(19, 47, 67, .2); flex: none; }
+#install-dialog .install-hero p { margin: 0; font: italic 420 18px/1.3 var(--serif); color: #2f4b5c; }
+#install-steps { list-style: none; counter-reset: step; padding: 0; margin: 18px 0 0; display: grid; gap: 12px; }
+#install-steps li {
+  counter-increment: step;
+  display: grid;
+  grid-template-columns: 30px 1fr;
+  gap: 12px;
+  align-items: start;
+  font-size: 15.5px;
+  line-height: 1.4;
+}
+#install-steps li::before {
+  content: counter(step);
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 700;
+  font-size: 14px;
+}
+#install-steps b { font-weight: 700; }
+#install-steps svg {
+  display: inline-block;
+  vertical-align: -5px;
+  width: 22px;
+  height: 22px;
+  padding: 2px;
+  margin-inline: 2px;
+  border-radius: 6px;
+  background: #e5eef3;
+  color: #0a6bd6;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#install-steps svg circle[r="1.6"] { fill: currentColor; stroke: none; }
+#install-dialog #install-note { color: var(--muted); font-size: 13.5px; margin-top: 16px; }
+/* Desktop: sit at the scene's top-left, opposite the camera tools. */
+@media (min-width: 720px) and (min-height: 511px) {
+  #install-pill { top: calc(24px + var(--top)); left: calc(24px + var(--left)); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   #current[data-thinking="true"] :is(#turn, #compact-turn)::before { animation: none; }
-  #result.enter, #result.enter *, #result.enter::backdrop, #result.enter .result-hero::before { animation: none !important; }
+  #install-pill, #result.enter, #result.enter *, #result.enter::backdrop, #result.enter .result-hero::before { animation: none !important; }
 }

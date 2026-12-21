@@ -1,11 +1,14 @@
+import "./i18n";
 import "./styles.css";
 
 import { initWasm } from "./engine/wasmBridge";
 import { GameController } from "./game/controller";
-import { prepareInstallation } from "./installation";
+import { prepareInstallation, setupInstallButton } from "./installation";
+import { strings, translateDocument } from "./strings";
 import { BoardScene } from "./ui/scene";
 
 async function main(): Promise<void> {
+  translateDocument();
   prepareInstallation();
   const loading = document.getElementById("loading-overlay")!;
   if (new URLSearchParams(location.search).has("worker-showcase")) {
@@ -32,10 +35,10 @@ async function main(): Promise<void> {
     controller.newGame();
     document.getElementById("app")!.inert = false;
     loading.remove();
+    setupInstallButton();
   } catch (error) {
     console.error(error);
-    document.getElementById("loading-stage")!.textContent =
-      "The board couldn’t load. Check your connection and WebGL support.";
+    document.getElementById("loading-stage")!.textContent = strings.loadFailed;
     const retry = document.getElementById("retry")!;
     retry.hidden = false;
     retry.addEventListener("click", () => location.reload());

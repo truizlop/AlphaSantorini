@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { StateSummary } from "../engine/wasmBridge";
 import { BOARD_SIZE } from "../game/actions";
+import { strings } from "../strings";
 import { buildLift, createBoardWorld, hopPawn, placePawn } from "../ui/boardWorld";
 import { position, workerKey, type Player } from "../ui/sceneAssets";
 import { direct, frame } from "./camera";
@@ -69,7 +70,7 @@ export async function renderFilm(history: ReplayTurn[], winner: Player | null, s
         });
         renderer.render(scene, camera);
         captions.draw(renderer, "opening", smoothstep(index, 0, 13) * smoothstep(OPENING - index, 0, 11));
-        return "Rendering the opening…";
+        return strings.renderingOpening;
       }
 
       const cut = Math.min(shots.length - 1, Math.floor((index - OPENING) / HIGHLIGHT));
@@ -101,10 +102,10 @@ export async function renderFilm(history: ReplayTurn[], winner: Player | null, s
       renderer.render(scene, camera);
       if (local >= duration) {
         captions.draw(renderer, "result", smoothstep(local - duration, 0, 15));
-        return "Rendering the result…";
+        return strings.renderingResult;
       }
       captions.draw(renderer, shot, smoothstep(local, 0, 8) * smoothstep(duration - local, 0, 8));
-      return `Rendering highlight ${cut + 1} of ${shots.length}…`;
+      return strings.renderingHighlight(cut + 1, shots.length);
     };
     return await encode({ canvas, frames, draw });
   } finally {

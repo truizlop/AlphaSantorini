@@ -1,5 +1,6 @@
 // npm run promo:footage
 // npm run promo:footage -- vertical 05-tower 06-win
+// PROMO_LANG=es npm run promo:footage   -> Spanish UI into promo/footage-es/
 // Requires ffmpeg (libx264) and Chrome. Only the Vite capture session is
 // instrumented. The game, its WASM rules and its neural search run as usual.
 import { spawn } from "node:child_process";
@@ -48,6 +49,9 @@ const match = [
   93, 117, 120, 147, 139, 112, 106, 54, 39, 76, 73, 48, 25, 65, 130, 95, 59, 115, 34, 53,
   68, 61, 63, 128, 138, 119, 38, 110, 125, 133, 32, 42, 36, 121, 70, 94, 59, 142, 28, 68,
 ];
+
+const promoLang = process.env.PROMO_LANG === "es" ? "es" : "en";
+const footageDir = promoLang === "es" ? "footage-es" : "footage";
 
 const args = new Set(process.argv.slice(2));
 for (const arg of args) {
@@ -263,7 +267,7 @@ async function prepare({ phone, match }) {
 }
 
 async function record(page, format, shot, offset, errors) {
-  const dir = new URL(`promo/footage/${format}/`, root);
+  const dir = new URL(`promo/${footageDir}/${format}/`, root);
   await mkdir(dir, { recursive: true });
   const file = suffix => fileURLToPath(new URL(shot.name + suffix, dir));
   const { viewport, deviceScaleFactor } = formats[format];
@@ -330,7 +334,9 @@ async function render(browser, url, format, options, sequence) {
     if (event.text().includes("[ONNX] eval #0")) console.log(event.text());
   });
   await page.addInitScript(clock);
-  await page.goto(url);
+  // Keep the install pill out of the footage; the captions own the top.
+  await page.addInitScript(() => localStorage.setItem("install-dismissed", "1"));
+  await page.goto(`${url}${url.includes("?") ? "&" : "?"}lang=${promoLang}`);
   if (errors.length) throw Error(errors.join("\n"));
   await page.waitForFunction(() => (window.game && game.model !== "loading" && !document.getElementById("loading-overlay")) ||
     document.querySelector("vite-error-overlay, #retry:not([hidden])"), undefined, { polling: 100, timeout: 120000 });

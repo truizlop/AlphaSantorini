@@ -1,5 +1,6 @@
 import type { StateSummary } from "../engine/wasmBridge";
 import { BOARD_SIZE } from "../game/actions";
+import { strings } from "../strings";
 import { square, type Play } from "../ui/hud";
 import type { Player } from "../ui/sceneAssets";
 
@@ -11,8 +12,6 @@ export type ReplayTurn = Play & {
   replies: number; // Distinct worker moves, independent of build choice.
 };
 type Move = ReplayTurn & { from: number; build: number };
-
-export const side = (player: Player) => player === "one" ? "Blue" : "Coral";
 
 function canClimb(state: StateSummary, player: Player, tower: number): boolean {
   return state.workers.some(({ player: owner, row, col }) => owner === player &&
@@ -34,15 +33,15 @@ function highlight(turn: Move, move: number, previous: number | null, last: bool
   // still distinguish moves when the baseline search has a flat score.
   const score = 5 * swing + (block ? 5 : dome ? 2 : 0) + (threat ? 3 : 0) +
     (replies === 1 ? 5 : replies === 2 ? 1 : 0) + (climb ? level : 0) + height * 0.2;
-  const action = last && level === 3 ? `reaches level 3 at ${square(to)}` :
-    last && replies === 0 ? "leaves no legal move" :
-    block ? `blocks the climb at ${square(build)}` :
-    dome ? `caps ${square(build)} with a dome` :
-    replies === 1 ? "leaves just one reply" :
-    climb ? `climbs to level ${level} at ${square(to)}` :
-    height === 3 ? `raises ${square(build)} to level 3` :
-    `moves to ${square(to)} and builds at ${square(build)}`;
-  return { turn, move, score, swing, caption: `${side(player)} ${action}`, last };
+  const action = last && level === 3 ? strings.reaches(square(to)) :
+    last && replies === 0 ? strings.traps :
+    block ? strings.blocks(square(build)) :
+    dome ? strings.caps(square(build)) :
+    replies === 1 ? strings.oneReply :
+    climb ? strings.climbs(level, square(to)) :
+    height === 3 ? strings.raises(square(build)) :
+    strings.movesAndBuilds(square(to), square(build));
+  return { turn, move, score, swing, caption: `${strings.sides[player]} ${action}`, last };
 }
 
 export type Highlight = ReturnType<typeof highlight>;

@@ -1,4 +1,5 @@
 import { ArrayBufferTarget, Muxer } from "mp4-muxer";
+import { strings } from "../strings";
 import { FPS, type Film } from "./film";
 
 export type Progress = (fraction: number, label: string) => void;
@@ -57,7 +58,7 @@ async function mp4({ canvas, frames, draw }: Film, progress: Progress, signal: A
       if (i % 3 === 0) progress(0.98 * i / frames, label);
       previous = label;
     }
-    progress(0.99, "Finishing the video…");
+    progress(0.99, strings.finishing);
     await encoder.flush();
     signal.throwIfAborted();
     if (failure) throw failure;

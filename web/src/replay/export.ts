@@ -1,3 +1,4 @@
+import { strings } from "../strings";
 import type { Player } from "../ui/sceneAssets";
 import { encode, type Progress } from "./encode";
 import { renderFilm } from "./film";
@@ -16,7 +17,7 @@ function download(file: File): void {
 async function share(file: File, signal: AbortSignal): Promise<void> {
   const button = document.createElement("button");
   button.className = "link";
-  button.textContent = "Save or share video";
+  button.textContent = strings.shareVideo;
   document.getElementById("replay-label")!.replaceChildren(button);
   button.focus({ preventScroll: true });
   try {
@@ -34,7 +35,7 @@ async function share(file: File, signal: AbortSignal): Promise<void> {
 
 export async function exportReplay(history: ReplayTurn[], winner: Player | null,
   progress: Progress, signal: AbortSignal): Promise<void> {
-  progress(0, "Preparing the island…");
+  progress(0, strings.preparing);
   const video = await renderFilm(history, winner, signal, film => encode(film, progress, signal));
   signal.throwIfAborted();
   const now = new Date();
@@ -44,7 +45,7 @@ export async function exportReplay(history: ReplayTurn[], winner: Player | null,
   const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
     (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   if (ios && typeof navigator.share === "function" && navigator.canShare?.({ files: [file] })) {
-    progress(1, "Replay ready");
+    progress(1, strings.replayReady);
     try {
       await share(file, signal);
       return;
