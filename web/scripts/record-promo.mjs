@@ -258,7 +258,7 @@ async function prepare({ phone, match }) {
         orbit.resize({ ...board.viewport, ...inset, top: inset.top + 166 * t * t * (3 - 2 * t) });
       }
     });
-    if (game.model !== "model" || byId("ai-status").textContent !== "Neural AI ready" ||
+    if (game.model !== "model" || !["Neural AI ready", "IA neuronal lista"].includes(byId("ai-status").textContent) ||
         byId("status").dataset.invalid === "true" || renderer.getContext().isContextLost() ||
         byId("loading-overlay") || document.querySelector("vite-error-overlay, [data-degraded=true]")) {
       throw Error(`Bad frame: ${byId("ai-status").textContent}, ${byId("status").textContent}`);
