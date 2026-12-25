@@ -138,6 +138,13 @@ test("Safari chrome expands the sea without moving playable tiles or the guide",
   await page.waitForFunction(() => document.querySelector("#scene canvas").offsetWidth === 951);
   const rail = await page.locator("#hud").boundingBox();
   assert.equal(rail.x + rail.width, 867);
+  // The canvas runs behind the rail, so the rail must stack above it.
+  assert.deepEqual(await page.evaluate(() => ["masthead", "phase", "new-game"].filter(id => {
+    const r = document.getElementById(id).getBoundingClientRect();
+    const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+    return !document.getElementById(id).contains(hit) && !hit.closest("dialog[open]");
+  })), []);
+  assert.equal(await page.locator("#hud").evaluate(hud => getComputedStyle(hud).zIndex), "1");
   assert.deepEqual(await board.boundingBox(), { x: 0, y: 0, width: 951, height: 669 });
   // The same guide must also fit when Safari shows the tab bar.
   await restoreWindow.evaluate(restore => restore());
